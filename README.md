@@ -8,7 +8,7 @@ It is not a streaming service. It is your server, your music, your browser, and 
 
 ## What It Is
 
-Subsonic Neon Deck is a client-side Subsonic player built with p5.js and p5.sound. It connects directly to a Subsonic-compatible server, stores token authentication in browser storage, browses your library, plays streams, renders album metadata, applies effects, and gives you live audio controls with waveform, spectrum, VU meter, and vectorscope visualizers.
+Subsonic Neon Deck is a client-side Subsonic player built with p5.js and p5.sound. It connects directly to a Subsonic-compatible server, stores token authentication in browser storage, browses your library, plays streams and internet radio, renders album metadata, applies effects, and gives you live audio controls with waveform, spectrum, VU meter, and vectorscope visualizers.
 
 The browser loads p5 and p5.sound directly, then loads the app bundle from `dist/app.bundle.min.js`. The readable bundle is `dist/app.bundle.js`, and both are generated from the app-owned scripts in `lib/`.
 
@@ -23,7 +23,7 @@ The interface is arranged like a modular deck:
 - `VU METERS` shows the stereo output level after volume, balance, EQ, and reverb changes.
 - `PHASE` shows stereo width and correlation through a vectorscope connected to the output bus.
 - `DATA FEED` shows a live telemetry log with system, transport, stream, FX, EQ, spectrum, VU, and phase entries.
-- `POSITION` tracks playback progress.
+- `POSITION` tracks playback progress, and shows a blinking `LIVE` on radio.
 - `LEVEL` controls volume, balance, and playback rate.
 - `FX BUS` exposes bass, mid, treble, reverb, and reverb mix.
 - `BROWSER` lets you explore the Subsonic library. Folder rows use `🗀`, song rows use `♪`, and Shift+Click or the `+` toolbar mode appends songs or complete folders to `QUEUE` without interrupting playback.
@@ -139,7 +139,7 @@ Turn `Move Panels` on in `USER CONTROL` to move or resize panels. Dragging a pan
 
 Turn `Move Elements` on when you want to move individual controls between panels. Turning both switches off saves the current arrangement and ownership data in browser storage. The next reload restores it automatically.
 
-Panel-bound modules such as `SPECTRUM`, `WAVEFORM`, `VU METERS`, `PHASE`, `POSITION`, `BROWSER`, `QUEUE`, and `DATA FEED` refit their contents after resize. `BROWSER`, `QUEUE`, and `DATA FEED` also consume mouse wheel scrolling while the pointer is over them.
+Panel-bound modules such as `SPECTRUM`, `WAVEFORM`, `VU METERS`, `PHASE`, `POSITION`, `BROWSER`, `QUEUE`, `RADIO`, and `DATA FEED` refit their contents after resize. `BROWSER`, `QUEUE`, `RADIO`, and `DATA FEED` also consume mouse wheel scrolling while the pointer is over them.
 
 On startup, the deck waits until login validation and player initialization finish before rendering the full control surface. Saved layout coordinates are restored as-is, even when they fall outside the currently visible canvas after switching between fullscreen and windowed mode.
 

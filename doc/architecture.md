@@ -68,6 +68,10 @@ lib/
   telemetrypanel.js DATA FEED p5 renderer
   textlistbox.js    reusable p5 fixed-row text/list box
   playlist.js       queue rendering and click-to-play behavior
+  radio.js          radio mode controller
+  radiolist.js      RADIO panel station list
+  radiostream.js    live stream audio source
+  radiometadata.js  on-air titles from Icecast status pages
   filebrowser.js    library browsing
   playinginfo.js    cover art and metadata panel
   spectrum.js       spectrum visualizer
@@ -113,6 +117,12 @@ flowchart LR
     Sketch --> Layout[LayoutManager]
     Sketch --> AudioEffects[AudioEffects]
     Sketch --> Player[Player]
+    Sketch --> Radio[Radio]
+    Radio --> RadioList[RadioList]
+    Radio --> RadioStream[RadioStream]
+    Radio --> RadioMetadata[RadioMetadata]
+    Radio --> Client
+    Radio --> Player
 
     Client --> Server[Subsonic REST API]
     Browser --> Client
@@ -427,7 +437,7 @@ flowchart TD
 - Click anywhere on the slider track to jump to that value.
 - Use the mouse wheel while hovering over the slider.
 
-Scrollable canvas list surfaces also consume wheel input while hovered. `BROWSER`, `QUEUE`, and `DATA FEED` use the wheel for row/history navigation before the event can reach the browser page. `BROWSER` and `QUEUE` are panel-bound components: moving or resizing their panels refits the list viewport, toolbar, scrollbar, and scroll offset.
+Scrollable canvas list surfaces also consume wheel input while hovered. `BROWSER`, `QUEUE`, `RADIO`, and `DATA FEED` use the wheel for row/history navigation before the event can reach the browser page. `BROWSER` and `QUEUE` are panel-bound components: moving or resizing their panels refits the list viewport, toolbar, scrollbar, and scroll offset.
 
 `BROWSER` keeps normal click as the play-now/navigation action. Folder rows are prefixed with `🗀`, song rows are prefixed with `♪`, and Shift+Click or the browser `+` toolbar mode appends songs to `QUEUE` without stopping the current playback. When the target is a folder, `FileBrowser` recursively reads Subsonic directory children with `getMusicDirectory()` and appends every song it finds.
 
@@ -538,9 +548,14 @@ flowchart LR
     Stream --> FX[AudioEffects] --> Out[p5.soundOut and visualizers]
     Player -->|onBeforePlay| Radio
     Buttons[PlayerControl setTarget] --> Radio
+    Radio --> Meta[RadioMetadata] -->|title| Info[PlayingInfo]
 ```
 
 - Entering radio mode calls `Player.halt()`, which also cancels a load or maintenance gap in progress through `loadToken`.
+- Stations come from `SubsonicClient.getInternetRadioStations()`. `RadioList` extends `PlayList`, so `radiolist.js` must follow `playlist.js` in the bundle order.
+- Station changes swap only the media element inside `RadioStream`, so the FX routing stays in place.
+- While a station plays, `RadioMetadata` polls `/status-json.xsl` on its server every 10 seconds. It reads only JSON replies, with a timeout, because some servers answer that path with endless audio. It stops after three failures.
+- `PlayerControl.setTarget()` points the transport buttons at `Radio` or `Player`.
 - Any server track goes through `Player.playSongById()`, whose `onBeforePlay` hook calls `Radio.deactivate()`.
 - `Radio` exposes `playSong`, `stopSong`, `playNext`, and `playPrevious` with `supportsPause = false`.
 - A connection is first attempted with `crossOrigin="anonymous"`. If it fails before playing, it is retried without CORS: audible with volume only, bypassing Web Audio.
@@ -605,7 +620,7 @@ flowchart TD
     Normal --> Playback[Playback, selects, sliders, switches work normally]
 ```
 
-The `SPECTRUM`, `WAVEFORM`, `VU METERS`, `PHASE`, and `POSITION` panels expose a resize grip in their bottom-right corner while `Move Panels` is active. Dragging that corner resizes the panel and calls the matching component's `fitToPanel()` method so the plot or progress bar fills the available panel space. Minimum sizes live in the corresponding component modules instead of being hard-coded in `lib/sketch.js`.
+The `SPECTRUM`, `WAVEFORM`, `VU METERS`, `PHASE`, `POSITION`, `BROWSER`, `QUEUE`, and `RADIO` panels expose a resize grip in their bottom-right corner while `Move Panels` is active. Dragging that corner resizes the panel and calls the matching component's `fitToPanel()` method so the plot or progress bar fills the available panel space. Minimum sizes live in the corresponding component modules instead of being hard-coded in `lib/sketch.js`.
 
 `DATA FEED` is also panel-bound and resizable. Its minimum size and inner text-box fitting live in `TelemetryPanel`; the generic row/scroll behavior lives in `TextListBox`.
 
@@ -695,6 +710,7 @@ classDiagram
         getPlaylist(id)
         getSong(id)
         getSongInfo(id)
+        getInternetRadioStations()
         getCoverArt(id)
     }
 
@@ -732,6 +748,23 @@ classDiagram
         getCurrent()
         clear()
         draw()
+    }
+
+    class Radio {
+        playStation(index)
+        playSong()
+        stopSong()
+        playNext()
+        playPrevious()
+        deactivate()
+    }
+
+    class RadioStream {
+        open(url)
+        close()
+        connect(unit)
+        setVolume(volume)
+        pan(value)
     }
 
     class PlayingInfo {
@@ -802,6 +835,11 @@ classDiagram
     Player --> SubsonicClient
     Player --> PlayList
     PlayingInfo --> SubsonicClient
+    PlayList <|-- RadioList
+    Radio --> RadioList
+    Radio --> RadioStream
+    Radio --> RadioMetadata
+    Radio --> Player
     PlayList --> song_objects
     Spectrum --> P5Sound
     WaveForm --> P5Sound

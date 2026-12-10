@@ -27,6 +27,7 @@ The interface is arranged like a modular deck:
 - `LEVEL` controls volume, balance, and playback rate.
 - `FX BUS` exposes bass, mid, treble, reverb, and reverb mix.
 - `BROWSER` lets you explore the Subsonic library. Folder rows use `🗀`, song rows use `♪`, and Shift+Click or the `+` toolbar mode appends songs or complete folders to `QUEUE` without interrupting playback.
+- `RADIO` lists the internet radio stations configured on your server. Click one to stop server playback and tune in; `↻` reloads the list.
 - `QUEUE` lists upcoming tracks. Click any queued item to jump there, use `X` to clear the queue, Shift+Click to remove one item, or use the `-` toolbar mode to remove clicked queued items.
 - `USER CONTROL` keeps the deck configurable with theme selection, `Move Panels`, `Move Elements`, `Full`, and `Logout`.
 
@@ -37,6 +38,16 @@ Lyrics are currently parked in comments because the external lyrics workflow is 
 Use `Full` in `USER CONTROL` to toggle browser fullscreen mode; the canvas resizes after the browser enters or exits fullscreen.
 
 The player ships with six persisted themes: `CYBER`, the dark neon console; `ICECREAM`, a light pastel variant with the same signal-language; `FALLOUT`, a warm terminal-style deck with orange signal glow and green accents; `SUBMARINE`, a deep blue deck with yellow and green signal accents; `MATRIX`, a black-and-green terminal deck built around DATA FEED energy; and `VOLCANO`, a lava-red console with orange signal heat.
+
+## Radio Mode
+
+Clicking a station in `RADIO` halts server playback and streams it. While on air, the station list acts as the queue: `PREV` and `NEXT` change station, `STOP` disconnects, `PLAY` reconnects, and `PAUSE` does nothing because the broadcast is live. `POSITION` shows `LIVE` and `Speed` has no effect. Playing any server track (queue, `BROWSER`, song selector, or picking a playlist) returns the deck to server mode.
+
+`NOW PLAYING` shows the song on air when the station's server publishes an Icecast status page (`/status-json.xsl`) that allows CORS; otherwise it shows the station name.
+
+Stations are managed in the Subsonic web interface (Settings, Internet TV/radio). Each needs a direct `http(s)` stream URL; `.pls` and `.m3u` files are not resolved.
+
+FX, balance, and visualizers need the station to send CORS headers. Without them the station still plays and the volume slider works, and `DATA FEED` says so. A deck served over HTTPS may also be unable to play plain HTTP stations.
 
 ## First Run
 

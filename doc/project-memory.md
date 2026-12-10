@@ -114,6 +114,14 @@ sepia(100%) saturate(1800%) hue-rotate(62deg) brightness(190%) contrast(112%)
 sepia(100%) saturate(2800%) hue-rotate(2deg) brightness(220%) contrast(110%)
 ```
 
+## Radio Mode
+
+- `lib/radio.js`, `lib/radiolist.js`, and `lib/radiostream.js` own internet radio; stations come from `getInternetRadioStations`.
+- Pause is intentionally a no-op on radio because the broadcast is live.
+- Keep server playback starting through `Player.playSongById()` so radio mode is left correctly.
+- Not implemented: `.pls`/`.m3u` resolution, ICY or Shoutcast now-playing titles, automatic reconnect.
+- Titles come only from Icecast `status-json.xsl` (`lib/radiometadata.js`). Some servers answer that path with endless audio, so keep the content-type check and timeout.
+
 ## Parked Features
 
 - Lyrics are intentionally disabled and commented out.

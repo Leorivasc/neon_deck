@@ -465,6 +465,15 @@ class SubsonicClient {
 
     }
 
+    /**
+     * Retrieves the internet radio stations configured on the server.
+     * @returns {Promise<Array|null>} Stations, or null if the request failed.
+     */
+    async getInternetRadioStations() {
+        const data = await this.request("getInternetRadioStations");
+        return data ? this.asArray(data.internetRadioStations?.internetRadioStation) : null;
+    }
+
     // TODO: Lyrics feature is parked until the external lyrics API is available again.
     // /**
     //  * Returns the current song lyrics
@@ -1998,6 +2007,7 @@ class LayoutManager {
             { key: "browser", x: 252, y: 279, w: 280, h: 235, label: "BROWSER", accent: "pink" },
             { key: "queue", x: 540, y: 279, w: 280, h: 235, label: "QUEUE", accent: "line" },
             { key: "dataFeed", x: 740, y: 23, w: 499, h: 247, label: "DATA FEED", accent: "pink" },
+            { key: "radio", x: 760, y: 520, w: 280, h: 149, label: "RADIO", accent: "amber" },
             { key: "layoutTools", x: 13, y: 27, w: 104, h: 210, label: "USER CONTROL", accent: "amber" }
         ];
 
@@ -2146,7 +2156,7 @@ class LayoutManager {
         // Resizing an inactive visualizer panel would be invisible and
         // confusing, so hidden panels are treated as non-interactive.
         return panel && !this.isPanelInactive(panel) &&
-            (panel.key === "spectrum" || panel.key === "waveform" || panel.key === "vuMeters" || panel.key === "phase" || panel.key === "position" || panel.key === "browser" || panel.key === "queue" || panel.key === "dataFeed");
+            (panel.key === "spectrum" || panel.key === "waveform" || panel.key === "vuMeters" || panel.key === "phase" || panel.key === "position" || panel.key === "browser" || panel.key === "queue" || panel.key === "radio" || panel.key === "dataFeed");
     }
 
     isPointInResizeHandle(mx, my, panel) {
@@ -2509,12 +2519,29 @@ class PlayerControl {
         this.buttons = [
             this.createButtonConfig("prevButton", "assets/prev.png", "Previous", () => this.runTransportAction("Previous track requested", () => this.playerObj.playPrevious()), positions.prevButton || { x: 132, y: 62 }),
             this.createButtonConfig("playButton", "assets/play.png", "Play", () => this.runTransportAction("State :: playing", () => this.playerObj.playSong()), positions.playButton || { x: 158, y: 62 }),
-            this.createButtonConfig("pauseButton", "assets/pause.png", "Pause", () => this.runTransportAction("State :: paused", () => this.playerObj.pauseSong()), positions.pauseButton || { x: 184, y: 62 }),
+            this.createButtonConfig("pauseButton", "assets/pause.png", "Pause", () => this.pause(), positions.pauseButton || { x: 184, y: 62 }),
             this.createButtonConfig("stopButton", "assets/stop.png", "Stop", () => this.runTransportAction("State :: stopped", () => this.playerObj.stopSong()), positions.stopButton || { x: 210, y: 62 }),
             this.createButtonConfig("nextButton", "assets/next.png", "Next", () => this.runTransportAction("Next track requested", () => this.playerObj.playNext()), positions.nextButton || { x: 236, y: 62 })
         ];
 
         this.createDomButtons();
+    }
+
+    /**
+     * Swaps the object driven by the buttons (Player or Radio).
+     * @param {Object} target - Provides play/pause/stop/next/previous calls.
+     */
+    setTarget(target) {
+        this.playerObj = target;
+    }
+
+    /** Pause does nothing on targets that cannot pause, such as live radio. */
+    pause() {
+        if (this.playerObj.supportsPause === false) {
+            return;
+        }
+
+        this.runTransportAction("State :: paused", () => this.playerObj.pauseSong());
     }
 
     /**
@@ -2842,6 +2869,8 @@ var keepPlaying=false; //semaphore
 
 var song = null; // p5.SoundFile object for playback
 var SongsListObj; //local playlist object
+var radioListObj; // RADIO panel station list
+var radio; // Radio mode controller
 
 
 var vol;
@@ -3753,6 +3782,20 @@ function initializePlayer(subsonicConfig) {
 
     FileBrowserObj = new FileBrowser(267, 304, 250, 200, SongsListObj, SubsonicObj, PlayerObj, telemetryLog); //file browser instance
 
+    radioListObj = new RadioList(772, 550, 256, 107);
+    radio = new Radio({
+        client: SubsonicObj,
+        list: radioListObj,
+        stream: new RadioStream(),
+        player: PlayerObj,
+        telemetry: telemetryLog,
+        onModeChanged: handleRadioModeChanged,
+        onStationChanged: handleStationChanged,
+        onTitleChanged: handleStationTitle
+    });
+    PlayerObj.onBeforePlay = () => radio.deactivate();
+    radio.loadStations();
+
 
     filtersOnOffSwitch = new Switch(1129, 313, 20, 50, "Filters"); //switch for filters on/off
     loopOnOffSwitch = new Switch(231, 94, 20, 50, "Loop\nPlaylist"); //switch for loop on/off
@@ -3861,6 +3904,10 @@ function draw(){
         progress=0;
     }
 
+    if (radio.isActive()) {
+        progressBar.resetChanged();
+    }
+
     //Update progressbar only if not manually changed (interference with mouse click and drag)
     if(!progressBar.isChanged()){
         progressBar.setValue(progress);
@@ -3868,6 +3915,9 @@ function draw(){
 
 
     progressBar.draw();
+    if (radio.isActive()) {
+        drawLiveBadge();
+    }
 
 
     // ##SKINNY MODE
@@ -3883,7 +3933,7 @@ function draw(){
     sampleTelemetry();
 
     //Info box
-    if (PlayerObj && PlayerObj.isLoading) {
+    if ((PlayerObj && PlayerObj.isLoading) || radio.isConnecting()) {
     playingInfo.drawBusy();
     }   
     playingInfo.draw();
@@ -3898,6 +3948,8 @@ function draw(){
     FileBrowserObj.draw();
 
     SongsListObj.draw();
+
+    radioListObj.draw();
 
     telemetryPanel.draw();
 
@@ -4190,6 +4242,7 @@ function getPanelBoundComponent(panel) {
         position: progressBar,
         browser: FileBrowserObj,
         queue: SongsListObj,
+        radio: radioListObj,
         dataFeed: telemetryPanel
     };
 
@@ -4211,6 +4264,7 @@ function getPanelBoundLayoutItems() {
     const browserPanel = panels.find((panel) => panel.key === "browser");
     const queuePanel = panels.find((panel) => panel.key === "queue");
     const dataFeedPanel = panels.find((panel) => panel.key === "dataFeed");
+    const radioPanel = panels.find((panel) => panel.key === "radio");
 
     if (spectrumPanel && spectrum) {
         items.push({ key: "spectrum", x: spectrum.x, y: spectrum.y, w: spectrum.width * spectrum.zoomfactor, h: spectrum.height * spectrum.zoomfactor });
@@ -4232,6 +4286,9 @@ function getPanelBoundLayoutItems() {
     }
     if (queuePanel && SongsListObj) {
         items.push({ key: "queue", ...SongsListObj.getLayoutBounds() });
+    }
+    if (radioPanel && radioListObj) {
+        items.push({ key: "radio", ...radioListObj.getLayoutBounds() });
     }
     if (dataFeedPanel && telemetryPanel) {
         items.push({ key: "dataFeed", x: telemetryPanel.x, y: telemetryPanel.y, w: telemetryPanel.w, h: telemetryPanel.h });
@@ -4644,6 +4701,10 @@ function applyLayoutItem(item) {
                 panel.w = Math.max(panel.w, 190);
                 panel.h = Math.max(panel.h, 125);
             }
+            if (panel.key === "radio") {
+                panel.w = Math.max(panel.w, 190);
+                panel.h = Math.max(panel.h, 110);
+            }
             resizeVisualizerToPanel(panel);
         }
         return;
@@ -4677,6 +4738,7 @@ function applyLayoutItem(item) {
         progressBar: () => { progressBar.moveTo(item.x, item.y); },
         fileBrowser: () => {},
         queue: () => {},
+        radio: () => {},
         filtersSwitch: () => { filtersOnOffSwitch.moveTo(item.x, item.y); },
         loopSwitch: () => { loopOnOffSwitch.moveTo(item.x, item.y); },
         randomPlaySwitch: () => { randomPlaySwitch.moveTo(item.x, item.y); },
@@ -4818,6 +4880,17 @@ function mousePressed(event){
         return;
     }
 
+    if (!isLayoutEditMode()) {
+        if (radioListObj.handleMouse(mouseX, mouseY)) {
+            return;
+        }
+        const stationIndex = radioListObj.getItemIndexAt(mouseX, mouseY);
+        if (stationIndex !== -1) {
+            radio.playStation(stationIndex);
+            return;
+        }
+    }
+
     progressBar.handleMouse(mouseX, mouseY);//Check if the progress bar was clicked
 
     const addToQueueShortcut = event?.shiftKey === true || (typeof keyIsDown === "function" && typeof SHIFT !== "undefined" && keyIsDown(SHIFT));
@@ -4914,6 +4987,7 @@ function mouseDragged(){
     FileBrowserObj.handleMouseDrag(mouseX, mouseY); //handle mouse drag on file browser scrollbar
 
     SongsListObj.handleMouseDrag(mouseX, mouseY); //handle mouse drag on playlist scrollbar
+    radioListObj.handleMouseDrag(mouseX, mouseY);
 
     volSlider.mouseDragged(mouseX, mouseY); //handle mouse drag on volume slider
 
@@ -4951,6 +5025,7 @@ function mouseReleased(){
 
     FileBrowserObj.handleMouseReleased(); //handle mouse release on file browser
     SongsListObj.handleMouseReleased(); //handle mouse release on playlist
+    radioListObj.handleMouseReleased();
     if (telemetryPanel) {
         telemetryPanel.handleMouseRelease();
     }
@@ -4996,6 +5071,11 @@ function mouseWheel(event) {
 
     if (SongsListObj && SongsListObj.contains(mouseX, mouseY)) {
         SongsListObj.handleMouseWheel(event.delta);
+        return false;
+    }
+
+    if (radioListObj && radioListObj.contains(mouseX, mouseY)) {
+        radioListObj.handleMouseWheel(event.delta);
         return false;
     }
 
@@ -5254,7 +5334,55 @@ function touchEnded(){
  */
 function configureAudioRouting(force=false){
     const filtersState = filtersOnOffSwitch ? filtersOnOffSwitch.getState() : filtersON;
-    audioEffects.configure(song, filtersState, force, getAudioControlValues());
+    const source = radio && radio.isActive() ? radio.getSource() : song;
+    audioEffects.configure(source, filtersState, force, getAudioControlValues());
+}
+
+/**
+ * Points the transport buttons at whichever side owns playback.
+ */
+function handleRadioModeChanged(active) {
+    playerControl.setTarget(active ? radio : PlayerObj);
+    if (!active) {
+        progressBar.resetChanged();
+    }
+}
+
+/**
+ * Shows the tuned station in NOW PLAYING.
+ */
+function handleStationChanged(station) {
+    // Discard song metadata still in flight from server mode.
+    lastPlayingInfoSongId = null;
+    applyPlayingInfo({
+        title: station.title,
+        album: station.homePageUrl || "Internet radio",
+        artist: "LIVE"
+    });
+}
+
+/**
+ * Shows the song on air, for stations that publish it.
+ */
+function handleStationTitle(station, title) {
+    applyPlayingInfo({ title: title, album: station.title, artist: "LIVE" });
+}
+
+/**
+ * Marks the POSITION bar as live; a broadcast has no position to seek.
+ * The badge blinks while on air and stays dim while stopped or connecting.
+ */
+function drawLiveBadge() {
+    push();
+    noStroke();
+    const onAir = radio.stream.isPlaying();
+    const lit = onAir && millis() % 1000 < 600;
+    fill(UI.pink[0], UI.pink[1], UI.pink[2], lit ? 255 : onAir ? 50 : 110);
+    textSize(11);
+    textStyle(BOLD);
+    textAlign(CENTER, CENTER);
+    text("● LIVE", progressBar.x + progressBar.width / 2, progressBar.y + progressBar.height / 2);
+    pop();
 }
 
 /**
@@ -5454,6 +5582,10 @@ function playListElementSelected(){
         let songs = Array.isArray(ret?.entry) ? ret.entry : [];
         SongsListObj.clear(); //clear local playlist
         SongsListObj.addSongsList(songs);//add all to local playlist
+        // Picking a server playlist while on radio switches back and plays it.
+        if (radio.isActive() && songs.length > 0) {
+            PlayerObj.playSongByPlaylistId(0);
+        }
         if (telemetryLog) {
             telemetryLog.emit("QUEUE", `Remote playlist loaded :: ${songs.length} tracks`);
         }
@@ -6207,6 +6339,561 @@ class PlayList{
     moveTo(x, y) {
         this.x = x;
         this.y = y;
+    }
+}
+
+/* ---- lib/radiolist.js ---- */
+/**
+ * Station list for the RADIO panel.
+ *
+ * It extends PlayList so the radio view shares the queue's look and widgets
+ * (toolbar, rows, scrollbar, wheel, panel fitting). Stations act as the radio
+ * mode "queue", but they are server data: they are never edited or persisted.
+ */
+class RadioList extends PlayList {
+    constructor(x, y, w, h) {
+        super(x, y, w, h);
+        this.pointer = -1; // No station selected until the user picks one.
+        this.onRefresh = null;
+        this.toolbarButtons = [
+            {
+                icon: "↻", // Reload stations from the server
+                action: () => {
+                    if (this.onRefresh) {
+                        this.onRefresh();
+                    }
+                },
+                height: 20
+            }
+        ];
+    }
+
+    /**
+     * Replaces the station list, keeping the current selection when the same
+     * station is still present.
+     * @param {Array} stations - internetRadioStation entries from Subsonic.
+     */
+    setStations(stations) {
+        const selectedId = this.pointer >= 0 ? this.songslist[this.pointer]?.id : null;
+
+        this.songslist = stations
+            .filter((station) => station && station.streamUrl)
+            .map((station) => ({
+                id: station.id,
+                title: station.name || station.streamUrl,
+                streamUrl: station.streamUrl,
+                homePageUrl: station.homePageUrl || ""
+            }));
+        this.pointer = selectedId === null ? -1 : this.songslist.findIndex((station) => station.id === selectedId);
+    }
+
+    getMinPanelSize() {
+        return { w: 190, h: 110 };
+    }
+}
+
+/* ---- lib/radiostream.js ---- */
+/**
+ * Live stream audio source for internet radio.
+ *
+ * p5.SoundFile downloads and decodes a whole file before playing, which never
+ * finishes with an endless Icecast-style stream. RadioStream plays the stream
+ * through an HTMLAudioElement instead, and exposes the few p5.SoundFile
+ * methods that AudioEffects uses (connect, disconnect, setVolume, pan, rate),
+ * so filters, reverb, and visualizers work on radio audio too.
+ *
+ * Web Audio can only process a cross-origin stream when the station sends CORS
+ * headers. When it does not, the stream is retried without them: it is audible
+ * and the volume slider works, but FX, balance, and visualizers cannot reach it.
+ */
+class RadioStream {
+    constructor() {
+        const context = getAudioContext();
+
+        this.context = context;
+        // Persistent nodes: station changes swap only the media element behind
+        // them, so the FX routing built by AudioEffects stays valid.
+        this.volumeNode = context.createGain();
+        this.panner = typeof context.createStereoPanner === "function" ? context.createStereoPanner() : null;
+        if (this.panner) {
+            this.volumeNode.connect(this.panner);
+        }
+        this.outputNode = this.panner || this.volumeNode;
+
+        this.audio = null;
+        this.sourceNode = null;
+        this.volume = 1;
+        this.processed = true;
+        this.state = "stopped"; // stopped | connecting | playing | error
+        this.generation = 0; // Invalidates events from replaced media elements.
+        this.onStateChange = null;
+    }
+
+    /**
+     * Connects to a station, replacing any current connection.
+     * @param {string} url - Direct stream URL.
+     */
+    open(url) {
+        this.close();
+        this.start(url, true);
+    }
+
+    /**
+     * Creates one media element for a connection attempt.
+     * @param {string} url - Direct stream URL.
+     * @param {boolean} withCors - True to route the audio through Web Audio.
+     */
+    start(url, withCors) {
+        const generation = ++this.generation;
+        const audio = new Audio();
+        let started = false;
+        let failed = false;
+
+        const fail = (error) => {
+            if (generation !== this.generation || failed) {
+                return;
+            }
+            failed = true;
+            this.releaseElement();
+
+            const blockedByBrowser = error && error.name === "NotAllowedError";
+            if (withCors && !started && !blockedByBrowser) {
+                this.start(url, false);
+                return;
+            }
+
+            this.setState("error");
+        };
+
+        this.audio = audio;
+        this.processed = withCors;
+        audio.preload = "none";
+
+        if (withCors) {
+            audio.crossOrigin = "anonymous";
+        }
+
+        audio.addEventListener("playing", () => {
+            if (generation === this.generation) {
+                started = true;
+                this.setState("playing");
+            }
+        });
+        audio.addEventListener("waiting", () => {
+            if (generation === this.generation) {
+                this.setState("connecting");
+            }
+        });
+        audio.addEventListener("error", () => fail(audio.error));
+        audio.addEventListener("ended", () => fail(null));
+
+        this.setState("connecting");
+
+        try {
+            audio.src = url;
+            if (withCors) {
+                this.sourceNode = this.context.createMediaElementSource(audio);
+                this.sourceNode.connect(this.volumeNode);
+            } else {
+                audio.volume = this.getElementVolume();
+            }
+
+            const playResult = audio.play();
+            if (playResult && typeof playResult.catch === "function") {
+                playResult.catch(fail);
+            }
+        } catch (error) {
+            fail(error);
+        }
+    }
+
+    /**
+     * Drops the network connection. A live stream cannot be paused, so playing
+     * again opens a new connection at the current point of the broadcast.
+     */
+    close() {
+        this.generation++;
+        this.releaseElement();
+        this.setState("stopped");
+    }
+
+    releaseElement() {
+        if (this.sourceNode) {
+            try {
+                this.sourceNode.disconnect();
+            } catch (error) {
+                // Already disconnected.
+            }
+            this.sourceNode = null;
+        }
+
+        if (this.audio) {
+            // Removing the source and reloading makes the browser close the
+            // socket instead of buffering the stream in the background.
+            this.audio.pause();
+            this.audio.removeAttribute("src");
+            this.audio.load();
+            this.audio = null;
+        }
+    }
+
+    setState(state) {
+        if (this.state === state) {
+            return;
+        }
+
+        this.state = state;
+        if (this.onStateChange) {
+            this.onStateChange(state, { processed: this.processed });
+        }
+    }
+
+    isPlaying() {
+        return this.state === "playing";
+    }
+
+    // ---------------------------------------------------------------------
+    // p5.SoundFile-compatible surface used by AudioEffects and p5.Reverb
+    // ---------------------------------------------------------------------
+
+    connect(unit) {
+        const target = unit || p5.soundOut.input;
+        this.outputNode.connect(target.input ? target.input : target);
+    }
+
+    disconnect() {
+        this.outputNode.disconnect();
+    }
+
+    setVolume(volume, rampSeconds = 0) {
+        this.volume = volume;
+        const now = this.context.currentTime;
+        this.volumeNode.gain.cancelScheduledValues(now);
+        this.volumeNode.gain.setValueAtTime(this.volumeNode.gain.value, now);
+        this.volumeNode.gain.linearRampToValueAtTime(volume, now + rampSeconds);
+
+        if (this.audio && !this.processed) {
+            this.audio.volume = this.getElementVolume();
+        }
+    }
+
+    getElementVolume() {
+        return Math.max(0, Math.min(1, this.volume));
+    }
+
+    pan(value) {
+        if (this.panner) {
+            this.panner.pan.value = value;
+        }
+    }
+
+    rate() {
+        // Playback speed does not apply to a live broadcast.
+    }
+}
+
+/* ---- lib/radiometadata.js ---- */
+/**
+ * Now-playing titles for radio stations.
+ *
+ * The browser's media element does not expose in-stream (ICY) metadata, so this
+ * polls the Icecast status page (/status-json.xsl) on the station's own server.
+ * Stations without a readable status page are simply left without titles.
+ */
+class RadioMetadata {
+    /**
+     * @param {function} onTitle - Receives the new title when it changes.
+     * @param {Object} [options]
+     * @param {number} [options.intervalMs] - Delay between polls.
+     * @param {number} [options.timeoutMs] - Limit for one status request.
+     */
+    constructor(onTitle, options = {}) {
+        this.onTitle = onTitle;
+        this.intervalMs = options.intervalMs || 10000;
+        this.timeoutMs = options.timeoutMs || 5000;
+        this.maxFailures = 3;
+
+        this.streamUrl = null;
+        this.title = "";
+        this.failures = 0;
+        this.timer = null;
+        this.request = null;
+    }
+
+    /**
+     * Starts polling for a station. Calling it again for the same station keeps
+     * the current schedule.
+     * @param {string} streamUrl - Station stream URL.
+     */
+    start(streamUrl) {
+        if (streamUrl === this.streamUrl) {
+            return;
+        }
+
+        this.stop();
+        this.streamUrl = streamUrl;
+        this.poll();
+    }
+
+    stop() {
+        clearTimeout(this.timer);
+        this.timer = null;
+        if (this.request) {
+            this.request.abort();
+            this.request = null;
+        }
+        this.streamUrl = null;
+        this.title = "";
+        this.failures = 0;
+    }
+
+    async poll() {
+        const streamUrl = this.streamUrl;
+        const request = new AbortController();
+        const timeout = setTimeout(() => request.abort(), this.timeoutMs);
+        this.request = request;
+        let title = null;
+
+        try {
+            const stream = new URL(streamUrl);
+            const response = await fetch(new URL("/status-json.xsl", stream.origin), {
+                cache: "no-store",
+                signal: request.signal
+            });
+            // Some servers answer any path with the audio stream itself, so
+            // the body is only read when it is declared as JSON.
+            const type = response.headers.get("content-type") || "";
+            if (response.ok && type.includes("json")) {
+                title = this.findTitle(await response.json(), stream);
+            }
+        } catch (error) {
+            // No status page, no CORS, timeout, or malformed JSON.
+        }
+
+        clearTimeout(timeout);
+        request.abort(); // Closes the connection if the body was not read.
+
+        // The station changed while this request was in flight.
+        if (streamUrl !== this.streamUrl || request !== this.request) {
+            return;
+        }
+        this.request = null;
+
+        if (title === null) {
+            this.failures++;
+        } else {
+            this.failures = 0;
+            if (title && title !== this.title) {
+                this.title = title;
+                this.onTitle(title);
+            }
+        }
+
+        if (this.failures < this.maxFailures) {
+            this.timer = setTimeout(() => this.poll(), this.intervalMs);
+        }
+    }
+
+    /**
+     * Picks the title of the mount that matches the station URL. Icecast reports
+     * one source as an object and several as an array.
+     * @param {Object} status - Parsed status-json.xsl document.
+     * @param {URL} stream - Station stream URL.
+     * @returns {string|null} Title, "" when untitled, or null when not found.
+     */
+    findTitle(status, stream) {
+        const sources = [].concat(status?.icestats?.source || []);
+        // Only the path is compared: listenurl often carries an internal host.
+        const source = sources.find((candidate) => {
+            try {
+                return new URL(candidate.listenurl).pathname === stream.pathname;
+            } catch (error) {
+                return false;
+            }
+        });
+
+        if (!source) {
+            return null;
+        }
+
+        return [source.artist, source.title].filter(Boolean).join(" - ").trim();
+    }
+}
+
+/* ---- lib/radio.js ---- */
+/**
+ * Radio mode controller.
+ *
+ * Radio owns the switch between server playback and live streaming. While it is
+ * active the station list is the queue, and Radio answers the same transport
+ * calls as Player, so PlayerControl can drive either one. Starting any server
+ * track makes Player call deactivate(), which returns the deck to server mode.
+ */
+class Radio {
+    /**
+     * @param {Object} options
+     * @param {SubsonicClient} options.client - Source of the station list.
+     * @param {RadioList} options.list - RADIO panel list.
+     * @param {RadioStream} options.stream - Live audio source.
+     * @param {Player} options.player - Server playback, halted on radio start.
+     * @param {TelemetryLog|null} options.telemetry - Shared DATA FEED log.
+     * @param {function} options.onModeChanged - Receives true when radio starts.
+     * @param {function} options.onStationChanged - Receives the new station.
+     * @param {function} options.onTitleChanged - Receives station and title.
+     */
+    constructor({ client, list, stream, player, telemetry = null, onModeChanged, onStationChanged, onTitleChanged }) {
+        this.client = client;
+        this.list = list;
+        this.stream = stream;
+        this.player = player;
+        this.telemetry = telemetry;
+        this.onModeChanged = onModeChanged || (() => {});
+        this.onStationChanged = onStationChanged || (() => {});
+        this.onTitleChanged = onTitleChanged || (() => {});
+        this.metadata = new RadioMetadata((title) => this.handleTitle(title));
+        this.active = false;
+        this.supportsPause = false;
+
+        this.stream.onStateChange = (state, details) => this.handleStreamState(state, details);
+        this.list.onRefresh = () => this.loadStations();
+    }
+
+    async loadStations() {
+        const stations = await this.client.getInternetRadioStations();
+        if (!stations) {
+            this.log("Stations unavailable", { level: "warn" });
+            return;
+        }
+
+        this.list.setStations(stations);
+        this.log(`Stations indexed :: ${this.list.getLength()}`);
+    }
+
+    isActive() {
+        return this.active;
+    }
+
+    getSource() {
+        return this.stream;
+    }
+
+    isConnecting() {
+        return this.active && this.stream.state === "connecting";
+    }
+
+    /**
+     * Tunes a station by list index, entering radio mode if needed.
+     * @param {number} index - Position in the station list.
+     */
+    playStation(index) {
+        const station = this.list.getSong(index);
+        if (!station) {
+            return;
+        }
+
+        const busy = this.stream.state === "playing" || this.stream.state === "connecting";
+        if (this.active && busy && index === this.list.getPointer()) {
+            return;
+        }
+
+        if (!this.active) {
+            this.player.halt();
+            this.active = true;
+            this.onModeChanged(true);
+        }
+
+        this.list.setPointer(index);
+        this.onStationChanged(station);
+
+        if (!/^https?:\/\//i.test(station.streamUrl)) {
+            this.stream.close();
+            this.log(`Unsupported stream URL :: ${station.title}`, { level: "warn" });
+            return;
+        }
+
+        this.log(`Tuning :: ${station.title}`);
+        this.player.resumeAudioContextForPlayback();
+        this.stream.open(station.streamUrl);
+    }
+
+    /** Leaves radio mode. Called before any server track is played. */
+    deactivate() {
+        if (!this.active) {
+            return;
+        }
+
+        this.stream.close();
+        this.active = false;
+        this.log("Radio off :: server playback");
+        this.onModeChanged(false);
+    }
+
+    handleStreamState(state, details) {
+        if (!this.active) {
+            return;
+        }
+
+        if (state === "playing") {
+            this.metadata.start(this.list.getSong(this.list.getPointer()).streamUrl);
+            this.log(details.processed
+                ? "On air"
+                : "On air :: no CORS, FX and visualizers unavailable", { level: details.processed ? "info" : "warn" });
+        } else if (state === "stopped") {
+            this.metadata.stop();
+        } else if (state === "error") {
+            this.metadata.stop();
+            this.log("Stream failed or ended", { level: "warn" });
+        }
+    }
+
+    handleTitle(title) {
+        const station = this.list.getSong(this.list.getPointer());
+        if (!this.active || !station) {
+            return;
+        }
+
+        this.log(`Now playing :: ${title}`);
+        this.onTitleChanged(station, title);
+    }
+
+    log(message, options) {
+        if (this.telemetry) {
+            this.telemetry.emit("RADIO", message, options);
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Transport surface shared with Player
+    // ---------------------------------------------------------------------
+
+    playSong() {
+        this.playStation(this.list.getPointer());
+    }
+
+    pauseSong() {
+        // Live broadcasts cannot be paused; PlayerControl skips this call.
+    }
+
+    stopSong() {
+        this.stream.close();
+        this.player.suspendAudioContextWhenIdle();
+    }
+
+    playNext() {
+        this.step(1);
+    }
+
+    playPrevious() {
+        this.step(-1);
+    }
+
+    step(delta) {
+        const count = this.list.getLength();
+        if (count === 0) {
+            return;
+        }
+
+        this.playStation((this.list.getPointer() + delta + count) % count);
     }
 }
 
@@ -7557,6 +8244,8 @@ class Player {
         this.maintenanceInterval = 50;
         this.maintenanceDelayMs = 1000;
         this.isPerformingMaintenance = false;
+        this.onBeforePlay = null; // Optional callback run before a server track loads.
+        this.loadToken = 0; // Invalidates loads and maintenance gaps cancelled by halt().
 
         //Loads dummy sound to init the sound system
         this.song=loadSound('assets/dot.mp3', () => console.log("Player: Dummy sound loaded."));
@@ -7575,6 +8264,19 @@ class Player {
      */
     setOnMaintenance(callback) {
         this.onMaintenance = callback;
+    }
+
+    /**
+     * Cancels server playback completely, including a load or maintenance gap
+     * in progress, and releases the decoded buffer. Used when radio takes over.
+     */
+    halt() {
+        this.loadToken++;
+        this.cancelAudioIdleSuspend();
+        this.disposeSound(this.detachCurrentSong());
+        this.keepPlaying = false;
+        this.isLoading = false;
+        this.isPerformingMaintenance = false;
     }
 
     /**
@@ -7660,6 +8362,9 @@ class Player {
         if (position !== -1) {
             this.playlist.setPointer(position);
             const songUrl = this.subsonicClient.getSong(id);
+            if (this.onBeforePlay) {
+                this.onBeforePlay();
+            }
 
             const previousSong = this.detachCurrentSong();
             // PERF PATCH [soundfile-handoff-release]: release the previous
@@ -7668,9 +8373,15 @@ class Player {
             this.resetLoadProgressLog();
 
             this.isLoading = true; // Set loading flag
-            this.song = loadSound(
+            const token = ++this.loadToken;
+            const loading = loadSound(
                 songUrl,
                 () => {
+                    if (token !== this.loadToken) {
+                        // Cancelled by halt(): drop the late decoded buffer.
+                        this.releaseSoundFileReferences(loading);
+                        return;
+                    }
                     console.log(`Player: Loaded song with ID ${id}`);
                     this.isLoading = false; // Clear loading flag
                     this.playSong();
@@ -7678,6 +8389,9 @@ class Player {
                     
                 },
                 () => {
+                    if (token !== this.loadToken) {
+                        return;
+                    }
                     console.error(`Player: Failed to load song with ID ${id}`);
                     this.isLoading = false; // Clear loading flag on error
                     this.disposeSound(this.song);
@@ -7687,6 +8401,7 @@ class Player {
                     this.logLoadProgress(progress);
                 }
             );
+            this.song = loading;
         } else {
             console.warn(`Player: Song ID ${id} not found in playlist`);
         }
@@ -8182,7 +8897,11 @@ class Player {
         this.notifyMaintenance(event);
         this.suspendAudioContextForMaintenance();
 
+        const token = this.loadToken;
         setTimeout(() => {
+            if (token !== this.loadToken) {
+                return;
+            }
             this.isPerformingMaintenance = false;
             this.isLoading = false;
             this.keepPlaying = shouldContinue;

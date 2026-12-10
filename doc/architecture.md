@@ -37,6 +37,10 @@ There is no module loader or ES module migration. App-owned scripts still rely o
 | `lib/slider_v.js` | Vertical slider control used by volume, EQ, and reverb. |
 | `lib/slider_h.js` | Horizontal slider control used by balance and playback speed. |
 | `lib/switch.js` | Toggle controls for filters, playlist looping, panel movement, and element movement. |
+| `lib/radio.js` | Radio mode controller: server/radio switch, station tuning, and the transport calls shared with `Player`. |
+| `lib/radiolist.js` | `RADIO` panel station list; extends `PlayList` to reuse its look and widgets. Not persisted. |
+| `lib/radiometadata.js` | Polls the station's Icecast `status-json.xsl` for the on-air title while a station plays. |
+| `lib/radiostream.js` | Live audio source on an `HTMLAudioElement`, with the `p5.SoundFile` methods `AudioEffects` uses. |
 
 ## Project Map
 
@@ -521,6 +525,25 @@ flowchart TD
     TextBox --> Pin[Pin to history while user reviews older lines]
     Pin --> Bottom[Return to bottom resumes autoscroll]
 ```
+
+## Radio Mode
+
+`p5.SoundFile` downloads and decodes a whole file, so it cannot play an endless broadcast. `RadioStream` plays stations through a media element routed into Web Audio, and `AudioEffects` treats it like any other source.
+
+```mermaid
+flowchart LR
+    List[RadioList click] --> Radio
+    Radio -->|halt| Player
+    Radio --> Stream[RadioStream]
+    Stream --> FX[AudioEffects] --> Out[p5.soundOut and visualizers]
+    Player -->|onBeforePlay| Radio
+    Buttons[PlayerControl setTarget] --> Radio
+```
+
+- Entering radio mode calls `Player.halt()`, which also cancels a load or maintenance gap in progress through `loadToken`.
+- Any server track goes through `Player.playSongById()`, whose `onBeforePlay` hook calls `Radio.deactivate()`.
+- `Radio` exposes `playSong`, `stopSong`, `playNext`, and `playPrevious` with `supportsPause = false`.
+- A connection is first attempted with `crossOrigin="anonymous"`. If it fails before playing, it is retried without CORS: audible with volume only, bypassing Web Audio.
 
 ## Layout Model
 

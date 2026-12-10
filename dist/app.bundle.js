@@ -112,7 +112,8 @@ var THEMES = {
 };
 
 var THEME_ALIASES = {
-    amber: "fallout"
+    amber: "fallout",
+    stellar: "icecream"
 };
 var THEME_ORDER = ["cyber", "icecream", "fallout", "submarine", "matrix", "volcano"];
 var DEFAULT_THEME_NAME = "submarine";
@@ -2568,8 +2569,8 @@ class PlayerControl {
         // Dark themes need a tuned icon filter so the black PNGs keep a neon
         // edge while still reading clearly against the panel background.
         const iconFilter = UI.transportIconFilter || "";
-        const glowAlpha = currentThemeName === "stellar" ? 0.16 : 0.28;
-        const iconGlowAlpha = currentThemeName === "stellar" ? 0.35 : 0.85;
+        const glowAlpha = currentThemeName === "icecream" ? 0.16 : 0.28;
+        const iconGlowAlpha = currentThemeName === "icecream" ? 0.35 : 0.85;
 
         element.style("width", `${this.buttonSize}px`);
         element.style("height", `${this.buttonSize}px`);
@@ -2577,7 +2578,7 @@ class PlayerControl {
         element.style("border", `1px solid ${rgbaString(UI.line, 0.48)}`);
         element.style("border-radius", "4px");
         element.style("background", rgbaString(UI.panel, 0.92));
-        element.style("box-shadow", currentThemeName === "stellar"
+        element.style("box-shadow", currentThemeName === "icecream"
             ? `0 0 14px ${rgbaString(UI.line, glowAlpha)}`
             : `0 0 14px ${rgbaString(UI.line, glowAlpha)}, inset 0 0 10px ${rgbaString(UI.line, 0.12)}`);
         element.style("filter", iconFilter
@@ -7030,7 +7031,7 @@ class VUMeters {
     }
 
     segmentColor(level) {
-        // Use the current theme palette so the component works in CYBER/STELLAR.
+        // Use the current theme palette so the component works in CYBER/ICECREAM.
         if (level > 0.86) {
             return UI.pink;
         }

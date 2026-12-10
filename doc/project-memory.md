@@ -80,7 +80,7 @@ This file captures the working memory for future sessions. Keep it short, factua
 - `window.getRuntimeDiagnostics()` reports soundArray length, queue length, telemetry size, cover cache size, current decoded buffer MB, audio context state, maintenance counters, filters, and Skinny mode for long-session memory checks.
 - Long-running in-memory histories must stay bounded: `TelemetryLog` caps entries and throttle/dedupe keys, `PlayList` caps random-play history, and `PlayingInfo` keeps only a small cover-art cache.
 - Firefox performance profiles are local diagnostic artifacts. `.gitignore` ignores files matching `Firefox * profile.json`.
-- Themes currently available: `CYBER`, `STELLAR`, `FALLOUT`, `SUBMARINE`, `MATRIX`, and `VOLCANO`.
+- Themes currently available: `CYBER`, `ICECREAM`, `FALLOUT`, `SUBMARINE`, `MATRIX`, and `VOLCANO`.
 - `SUBMARINE` is the default theme through `DEFAULT_THEME_NAME` in `lib/theme.js`; saved user themes still override it.
 - `SUBMARINE` uses `panelFrame` for yellow panel frames while keeping panel contents blue and component/signal colors green.
 - Transport icon filters belong to each theme in `lib/theme.js` as `transportIconFilter`; `PlayerControl` only consumes `UI.transportIconFilter`.

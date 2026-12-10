@@ -36,7 +36,7 @@ Lyrics are currently parked in comments because the external lyrics workflow is 
 
 Use `Full` in `USER CONTROL` to toggle browser fullscreen mode; the canvas resizes after the browser enters or exits fullscreen.
 
-The player ships with six persisted themes: `CYBER`, the dark neon console; `STELLAR`, a light pastel variant with the same signal-language; `FALLOUT`, a warm terminal-style deck with orange signal glow and green accents; `SUBMARINE`, a deep blue deck with yellow and green signal accents; `MATRIX`, a black-and-green terminal deck built around DATA FEED energy; and `VOLCANO`, a lava-red console with orange signal heat.
+The player ships with six persisted themes: `CYBER`, the dark neon console; `ICECREAM`, a light pastel variant with the same signal-language; `FALLOUT`, a warm terminal-style deck with orange signal glow and green accents; `SUBMARINE`, a deep blue deck with yellow and green signal accents; `MATRIX`, a black-and-green terminal deck built around DATA FEED energy; and `VOLCANO`, a lava-red console with orange signal heat.
 
 ## First Run
 
@@ -179,7 +179,7 @@ Start there for architecture notes, runtime flow, API behavior, audio routing, l
 
 The player is intentionally canvas-first. Most of the deck is drawn with p5 so panels, sliders, visualizers, and layout tools can behave as one instrument. A few native DOM controls remain where they are more practical, such as select inputs and transport buttons, but they are anchored to the canvas container and participate in layout editing.
 
-The visual language is precise and signal-driven: restrained panels, scan-friendly labels, dense controls built for repeated use, and theme palettes that can move between dark cyberpunk and light stellar modes without changing the deck's structure.
+The visual language is precise and signal-driven: restrained panels, scan-friendly labels, dense controls built for repeated use, and theme palettes that can move between dark cyberpunk and light icecream modes without changing the deck's structure.
 
 ## Current Caveats
 

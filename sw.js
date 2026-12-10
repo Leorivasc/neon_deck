@@ -1,4 +1,4 @@
-const CACHE_NAME = "subsonic-neon-deck-v4";
+const CACHE_NAME = "subsonic-neon-deck-v5";
 
 // PWA app shell only. Subsonic streams and authenticated REST responses are
 // intentionally excluded so credentials, audio, and library data stay network

@@ -296,6 +296,49 @@ class SubsonicClient {
     }
 
     /**
+     * Checks the credentials with a ping. A server that only supports an older
+     * API version answers with error 30 and its own version, so the request is
+     * repeated once with that version, which this client then keeps using.
+     * @param {number} [timeoutMs=15000] - Limit for each request.
+     * @returns {Promise<string>} "accepted"; "rejected" only when the server
+     * itself refuses the credentials; "unavailable" for anything else, such as a
+     * server that is off, a network problem, or a proxy error.
+     */
+    async login(timeoutMs = 15000) {
+        try {
+            for (let attempt = 0; attempt < 2; attempt++) {
+                const response = await fetch(this.buildAuthenticatedUrl("ping", {}, { formatJson: true }), {
+                    cache: "no-store",
+                    signal: AbortSignal.timeout(timeoutMs)
+                });
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status} ${response.statusText}`);
+                }
+
+                const data = (await response.json())?.['subsonic-response'];
+                if (data?.status === "ok") {
+                    return "accepted";
+                }
+
+                const code = Number(data?.error?.code);
+                if (code >= 40 && code <= 44) { // Subsonic and OpenSubsonic credential errors.
+                    console.error("Login rejected:", data.error);
+                    return "rejected";
+                }
+
+                const olderServer = code === 30 && /^1\.\d+(\.\d+)?$/.test(data.version || "");
+                if (!olderServer || data.version === this.version) {
+                    throw new Error("Subsonic API Error: " + JSON.stringify(data));
+                }
+                this.version = data.version;
+            }
+        } catch (error) {
+            console.error("Login failed:", error);
+        }
+        return "unavailable";
+    }
+
+    /**
      * Retrieves a list of artists.
      * @returns {Promise<Array>} The list of artists.
      */
@@ -1289,9 +1332,7 @@ class FileBrowser {
                         return true;
                     }
 
-                    if(item.id && this.playerObj){
-                        this.playerObj.playSongById(item.id);
-                    }
+                    this.playFromItem(itemIndex);
                 }
                 return true;
             }
@@ -1313,23 +1354,7 @@ class FileBrowser {
                         return true;
                     }
 
-                    if(this.playerObj){
-                        this.playerObj.stopSong(); //stop current song if any
-                    }
-                    //loadAndPlaySong(itemId);
-                    this.songsList.clear(); //clear current playlist
-                    this.songsList.addSong(item); //add seclected song to playlist
-                    this.songsList.setPointer(0); //set pointer to first song
-                    //add this and the rest of the songs in the current folder to the playlist
-                    for(let i=itemIndex+1; i<this.totalItems; i++){
-                        if(this.items[i].type==='song'){
-                            this.songsList.addSong(this.items[i]);
-                        }
-                    }
-                    if(item.id && this.playerObj){
-                        this.playerObj.playSongById(item.id); //play the song
-                    }
-
+                    this.playFromItem(itemIndex);
                 }
                 else{
                     if (appendToQueue) {
@@ -1349,6 +1374,30 @@ class FileBrowser {
         }
 
         return false;
+    }
+
+    /**
+     * Replaces the queue with the clicked song and the songs listed after it,
+     * then plays it. The player only accepts songs that are in the queue.
+     * @param {number} itemIndex - Index of the clicked song in the visible list.
+     */
+    playFromItem(itemIndex) {
+        const item = this.items[itemIndex];
+        if(this.playerObj){
+            this.playerObj.stopSong(); //stop current song if any
+        }
+        this.songsList.clear(); //clear current playlist
+        this.songsList.addSong(item); //add selected song to playlist
+        this.songsList.setPointer(0); //set pointer to first song
+        //add the rest of the songs in the current folder to the playlist
+        for(let i=itemIndex+1; i<this.items.length; i++){
+            if(this.items[i].type==='song'){
+                this.songsList.addSong(this.items[i]);
+            }
+        }
+        if(item.id && this.playerObj){
+            this.playerObj.playSongById(item.id); //play the song
+        }
     }
 
     /**
@@ -1644,9 +1693,8 @@ class FileBrowser {
                     continue;
                 }
 
-                const name = child.title || child.name || "Untitled";
-                const id = child.id;
-                this.items.push({ name: name, id: id, type: 'song' });
+                // Keeps artist, album, and cover for the queue.
+                this.items.push(this.createBrowserItemFromDirectoryChild(child));
             }
         }
 
@@ -3172,6 +3220,7 @@ function clearSubsonicAuth() {
     delete config.user;
     delete config.token;
     delete config.salt;
+    delete config.apiVersion;
     // Logout should also reset the editable deck arrangement. Theme and other
     // non-layout preferences are kept so the app still feels familiar after
     // logging back in.
@@ -3213,16 +3262,36 @@ Theme.onChange(updateComponentThemeColors);
 
 /**
  * Validates tokenized credentials with a Subsonic ping before building the
- * deck. Rejected credentials keep the user on the setup form.
+ * deck. Records the API version agreed with the server in config.apiVersion.
+ * @returns {Promise<string>} "accepted", "rejected", or "unavailable".
  */
-async function isSubsonicConfigAccepted(config) {
+async function checkSubsonicConfig(config) {
     if (!config || !config.server || !config.user || !config.token || !config.salt) {
-        return false;
+        return "rejected";
     }
 
     const client = new SubsonicClient(config.server, config.user, config.token, config.salt);
-    const ping = await client.request("ping");
-    return !!ping;
+    const result = await client.login();
+    if (result === "accepted") {
+        config.apiVersion = client.version;
+    }
+    return result;
+}
+
+/**
+ * Suggests this page's own address when it also answers as a Subsonic server.
+ * Other hosts simply fail the check, and the field stays editable.
+ */
+async function suggestOwnServer(input) {
+    try {
+        const response = await fetch("/rest/ping?f=json");
+        const data = response.ok ? await response.json() : null;
+        if (data?.['subsonic-response'] && !input.value) {
+            input.value = window.location.origin;
+        }
+    } catch (error) {
+        // Not a Subsonic server: leave the field empty.
+    }
 }
 
 /**
@@ -3326,10 +3395,9 @@ function createSalt(length) {
 }
 
 /**
- * Renders the first-run/login form into the canvas container and handles
- * credential validation before initializing the full player.
+ * Adds the full-page overlay and panel used before the deck starts.
  */
-function showSubsonicConfigForm(message = "") {
+function createSetupOverlay() {
     const host = document.getElementById("cnv") || document.body;
     const panel = document.createElement("div");
     const overlay = document.createElement("div");
@@ -3358,6 +3426,81 @@ function showSubsonicConfigForm(message = "") {
         "box-shadow: var(--shell-shadow)"
     ].join(";");
 
+    overlay.appendChild(panel);
+    host.appendChild(overlay);
+    return { overlay, panel };
+}
+
+/**
+ * Shown when the saved login could not be checked. Nothing stored is removed:
+ * the check repeats until the server answers or the user picks another login.
+ */
+function showServerUnavailable(config) {
+    const { overlay, panel } = createSetupOverlay();
+    const retryDelayMs = 10000;
+    let timer = null;
+    let checking = false;
+    let closed = false;
+
+    panel.innerHTML = [
+        "<h1 style='font-size: 20px; margin: 0 0 16px; color:var(--cyan);'>Server not available</h1>",
+        "<p id='server-unavailable-address' style='margin: 0 0 12px; overflow-wrap: anywhere;'></p>",
+        "<p id='server-unavailable-status' role='status' style='margin: 0 0 16px; color:var(--amber);'></p>",
+        "<button type='button' id='server-retry' style='padding:8px 14px; color:var(--bg); background:var(--cyan); border:0; font-weight:700;'>Try again</button> ",
+        "<button type='button' id='server-other-login' style='padding:8px 14px; color:var(--text); background:transparent; border:1px solid var(--line);'>Use another login</button>"
+    ].join("");
+
+    const status = document.getElementById("server-unavailable-status");
+    const retryButton = document.getElementById("server-retry");
+    document.getElementById("server-unavailable-address").textContent = config.server;
+
+    const close = () => {
+        closed = true;
+        clearTimeout(timer);
+        overlay.remove();
+    };
+    const scheduleRetry = () => {
+        status.textContent = "Your login, queue, and layout are kept. Trying again every few seconds.";
+        timer = setTimeout(retry, retryDelayMs);
+    };
+    const retry = async () => {
+        if (checking) {
+            return;
+        }
+        checking = true;
+        clearTimeout(timer);
+        retryButton.disabled = true;
+        status.textContent = "Checking...";
+        const result = await checkSubsonicConfig(config);
+        checking = false;
+        if (closed) {
+            return;
+        }
+        if (result === "unavailable") {
+            retryButton.disabled = false;
+            scheduleRetry();
+            return;
+        }
+        close();
+        startWithLoginResult(config, result);
+    };
+
+    retryButton.addEventListener("click", retry);
+    document.getElementById("server-other-login").addEventListener("click", () => {
+        close();
+        appStatusMessage = "Waiting for login...";
+        showSubsonicConfigForm();
+    });
+    scheduleRetry();
+}
+
+/**
+ * Renders the first-run/login form into the canvas container and handles
+ * credential validation before initializing the full player.
+ */
+function showSubsonicConfigForm(message = "") {
+    const { overlay, panel } = createSetupOverlay();
+
     panel.innerHTML = [
         "<h1 style='font-size: 20px; margin: 0 0 16px; color:var(--cyan);'>Subsonic setup</h1>",
         "<form id='subsonic-config-form'>",
@@ -3375,12 +3518,10 @@ function showSubsonicConfigForm(message = "") {
         "</form>"
     ].join("");
 
-    overlay.appendChild(panel);
-    host.appendChild(overlay);
-
     const form = document.getElementById("subsonic-config-form");
     const error = document.getElementById("subsonic-config-error");
     error.textContent = message;
+    suggestOwnServer(form.elements.server);
 
     form.addEventListener("submit", async (event) => {
         event.preventDefault();
@@ -3412,10 +3553,12 @@ function showSubsonicConfigForm(message = "") {
             button.textContent = "Checking...";
         }
 
-        const accepted = await isSubsonicConfigAccepted(candidateConfig);
-        if (!accepted) {
+        const result = await checkSubsonicConfig(candidateConfig);
+        if (result !== "accepted") {
             error.style.color = "var(--pink)";
-            error.textContent = "Login rejected. Check the server, username, and password.";
+            error.textContent = result === "rejected"
+                ? "Login rejected. Check the username and password."
+                : "The server did not accept the connection. Check its address and that it is running.";
             if (button) {
                 button.disabled = false;
                 button.textContent = "Save and start";
@@ -3639,28 +3782,40 @@ function setup()
         return;
     }
 
-    isSubsonicConfigAccepted(subsonicConfig).then((accepted) => {
-        if (!accepted) {
-            appStatusMessage = "Login required.";
-            clearSubsonicAuth();
-            showSubsonicConfigForm("Saved login was rejected. Please sign in again.");
-            return;
-        }
+    checkSubsonicConfig(subsonicConfig).then((result) => startWithLoginResult(subsonicConfig, result));
+}
 
-        // Initialization depends on async auth, so it runs outside p5's
-        // synchronous setup and then re-enables the draw loop.
-        try {
-            initializePlayer(subsonicConfig);
-            appReady = true;
-            appStatusMessage = "";
-            loop();
-        } catch (error) {
-            console.error("Player initialization failed:", error);
-            appReady = false;
-            appStatusMessage = "Player initialization failed. Check the browser console.";
-            loop();
-        }
-    });
+/**
+ * Continues startup after checking the saved login. Only an explicit rejection
+ * by the server removes it.
+ */
+function startWithLoginResult(subsonicConfig, result) {
+    if (result === "unavailable") {
+        appStatusMessage = "Waiting for the server...";
+        showServerUnavailable(subsonicConfig);
+        return;
+    }
+
+    if (result === "rejected") {
+        appStatusMessage = "Login required.";
+        clearSubsonicAuth();
+        showSubsonicConfigForm("Saved login was rejected. Please sign in again.");
+        return;
+    }
+
+    // Initialization depends on async auth, so it runs outside p5's
+    // synchronous setup and then re-enables the draw loop.
+    try {
+        initializePlayer(subsonicConfig);
+        appReady = true;
+        appStatusMessage = "";
+        loop();
+    } catch (error) {
+        console.error("Player initialization failed:", error);
+        appReady = false;
+        appStatusMessage = "Player initialization failed. Check the browser console.";
+        loop();
+    }
 }
 
 /**
@@ -3679,7 +3834,8 @@ function initializePlayer(subsonicConfig) {
         subsonicConfig.server,
         subsonicConfig.user,
         subsonicConfig.token,
-        subsonicConfig.salt
+        subsonicConfig.salt,
+        subsonicConfig.apiVersion
     );
 
     frameRate(60);
@@ -6656,7 +6812,7 @@ class RadioMetadata {
 
         try {
             const stream = new URL(streamUrl);
-            const response = await fetch(new URL("/status-json.xsl", stream.origin), {
+            const response = await fetch(this.getStatusUrl(stream), {
                 cache: "no-store",
                 signal: request.signal
             });
@@ -6692,6 +6848,20 @@ class RadioMetadata {
         if (this.failures < this.maxFailures) {
             this.timer = setTimeout(() => this.poll(), this.intervalMs);
         }
+    }
+
+    /**
+     * Icecast publishes its status at the root of the server. The optional Neon
+     * Deck server relays some stations, and publishes the status of each one
+     * next to its stream with the same signed query.
+     * @param {URL} stream - Station stream URL.
+     * @returns {URL} Status page URL.
+     */
+    getStatusUrl(stream) {
+        const relayed = /\/radio\/\d+\/live$/.test(stream.pathname) && stream.searchParams.has("sig");
+        return relayed
+            ? new URL(`status-json.xsl${stream.search}`, stream)
+            : new URL("/status-json.xsl", stream.origin);
     }
 
     /**

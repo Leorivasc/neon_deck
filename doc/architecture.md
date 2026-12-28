@@ -19,7 +19,7 @@ There is no module loader or ES module migration. App-owned scripts still rely o
 | `lib/sketch.js` | Main p5 sketch, setup flow, playback, playlists, and high-level orchestration. |
 | `lib/layoutmanager.js` | Owns panel layout, layout drag/resize state, element-panel ownership, and layout serialization. |
 | `lib/audioeffects.js` | Owns p5.sound routing, three-band EQ, reverb, volume, balance, rate, and change-gated audio parameter updates. |
-| `lib/subsonic.js` | Subsonic REST client, token auth query generation, response normalization. Lyrics API support is commented out for now. |
+| `lib/subsonic.js` | Subsonic REST client, token auth query generation, login with API version fallback, response normalization. Lyrics API support is commented out for now. |
 | `lib/filebrowser.js` | Browses Subsonic indexes and music directories. Adds selected songs to the local playlist. |
 | `lib/player.js` | Loads streams, owns the active `p5.SoundFile`, and advances playback. |
 | `lib/playercontrol.js` | Owns the PREV/PLAY/PAUSE/STOP/NEXT DOM image buttons, styling, positioning, and layout metadata. |
@@ -159,7 +159,7 @@ flowchart LR
 6. If config is missing, the app stops the p5 loop and shows a setup form.
 7. On form submit, the app creates a salt, hashes `password + salt` with MD5, and checks the candidate credentials with a Subsonic `ping`.
 8. Only accepted credentials are stored as `server`, `user`, `token`, and `salt`; rejected credentials keep the setup form visible.
-9. With accepted config present, `setup()` waits for the async credential check before creating the player UI.
+9. With accepted config present, `setup()` waits for the async credential check before creating the player UI. If the server is unavailable, saved data is kept and `showServerUnavailable()` repeats the check every 10 seconds.
 10. `initializePlayer()` creates `SubsonicClient`, sizes the canvas to the available viewport, creates controls, visualizers, playlist, file browser, applies saved layout data, and starts loading playlists/indexes.
 11. The draw loop renders the full deck only after `appReady` is true. Before that it shows a startup/status screen, which avoids half-rendered empty panels during async startup.
 
@@ -193,6 +193,8 @@ sequenceDiagram
             Sketch->>Sketch: initialize player UI
             Sketch->>Sketch: appReady = true
             Sketch->>Browser: render full deck
+        else Server unavailable
+            Sketch->>User: show notice, keep saved data, retry
         else Stored credentials rejected
             Sketch->>Storage: remove auth fields
             Sketch->>User: show setup form

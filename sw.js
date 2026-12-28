@@ -1,4 +1,4 @@
-const CACHE_NAME = "subsonic-neon-deck-v8";
+const CACHE_NAME = "subsonic-neon-deck-v12";
 
 // PWA app shell only. Subsonic streams and authenticated REST responses are
 // intentionally excluded so credentials, audio, and library data stay network
@@ -66,6 +66,8 @@ self.addEventListener("fetch", (event) => {
 function isSubsonicOrAudioRequest(request, url) {
     return request.destination === "audio" ||
         url.pathname.includes("/rest/") ||
+        url.pathname.startsWith("/admin") ||
+        url.pathname.startsWith("/radio/") ||
         url.pathname.includes("/stream") ||
         url.pathname.includes("/download") ||
         url.pathname.includes("/getCoverArt");

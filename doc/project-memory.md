@@ -37,6 +37,11 @@ This file captures the working memory for future sessions. Keep it short, factua
   - `lib/vectorscope.js`
   - `lib/progressbar.js`
 
+## Login
+
+- `SubsonicClient.login()` retries with the server's API version after error 30; `config.apiVersion` stores the result. It returns `accepted`, `rejected`, or `unavailable`; only `rejected` (error codes 40 to 44) may clear the saved login, queue, and layout.
+- The login form suggests the page's own origin only when it answers as a Subsonic server.
+
 ## Layout Behavior
 
 - `Move Panels` lets panels move or resize.
@@ -132,7 +137,7 @@ sepia(100%) saturate(2800%) hue-rotate(2deg) brightness(220%) contrast(110%)
 ## Security Notes
 
 - Passwords are only used to generate the Subsonic token and salt.
-- Stored auth fields are `server`, `user`, `token`, and `salt` under `localStorage` key `subsonicPlayerConfig`.
+- Stored auth fields are `server`, `user`, `token`, `salt`, and `apiVersion` under `localStorage` key `subsonicPlayerConfig`.
 - Logout clears auth plus saved `layout` and `layoutOwners`; theme and other non-layout preferences are kept.
 - Stored token credentials are readable by anyone with the same browser profile, so this app should be used from a trusted local copy and preferably with HTTPS for remote servers.
 - `SubsonicClient` should build authenticated URLs through `buildAuthenticatedUrl()` so query values are encoded with `URLSearchParams`.

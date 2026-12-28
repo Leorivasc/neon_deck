@@ -63,6 +63,7 @@ The password is used only to generate the Subsonic token and salt. The browser s
 - `user`
 - `token`
 - `salt`
+- API version agreed with the server
 - selected theme
 - random play state
 - Skinny low-power mode
@@ -77,6 +78,8 @@ subsonicPlayerConfig
 ```
 
 The player verifies the generated token with the server before saving it. If the password is rejected, the deck stays on the setup form and asks you to try again.
+
+If the server does not answer when the deck opens, your login, queue, and layout are kept and the deck keeps trying to connect. The saved login is removed only when you log out or the server rejects it.
 
 Because this is a client-side app, those stored token credentials are readable by anyone with access to the same browser profile. Use HTTPS for remote Subsonic servers and run the deck from a trusted local copy.
 

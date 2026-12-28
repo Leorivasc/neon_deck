@@ -10,11 +10,17 @@ Python 3.11 or later is required.
 
 ### Linux Service
 
-On a distribution with systemd, such as openSUSE, Debian, Ubuntu, or Fedora, this installs the server and Neon Deck in `/opt/neondeck` and starts them with the system. Run it from the repository root; run it again after updating the repository to upgrade:
+On a distribution with systemd, such as openSUSE, Debian, Ubuntu, or Fedora, this installs the server and Neon Deck and starts them with the system. Run it from the repository root. It asks for the program folder (`/opt/neondeck` by default) and the port (4040 by default), and writes the configuration:
 
 ```bash
 sudo sh server/deploy/install-linux.sh
 sudo /usr/local/bin/neondeck-server admin set-password
+```
+
+To upgrade, update the repository and run the installer again; it keeps the folder, the port, and the configuration. To answer in advance, or to change them later, use options:
+
+```bash
+sudo sh server/deploy/install-linux.sh --dir /srv/neondeck --port 4041
 ```
 
 | Item | Location |
@@ -28,7 +34,7 @@ sudo /usr/local/bin/neondeck-server admin set-password
 - **The service runs as the user `neondeck`, which must be able to read the music.** Test a folder with `sudo runuser -u neondeck -- ls /path/to/music`. If it fails, grant access with a group or an ACL, for example `sudo setfacl -R -m u:neondeck:rX,d:u:neondeck:rX /path/to/music`, and make sure the parent folders can be entered.
 - `/admin` is available at `http://127.0.0.1:4040/admin` on that computer. On a computer without a screen, use an SSH tunnel: `ssh -L 4040:127.0.0.1:4040 USER@SERVER`. For normal use, set up HTTPS as described below.
 - With SELinux enforcing, a web server may need permission to reach the service: `sudo setsebool -P httpd_can_network_connect 1`.
-- If another program uses port 4040, as Subsonic does by default, set `port` in the configuration.
+- Subsonic also uses port 4040 by default. The installer detects a busy port; choose another one while both are running. The examples here use 4040.
 
 ### Manual
 

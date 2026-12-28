@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from itertools import groupby
 from pathlib import Path
 
-from .db import Database
+from .db import SEARCH_INDEX, Database, execute_all
 from .tags import MIME_TYPES, Tags, read_tags
 
 LOG = logging.getLogger(__name__)
@@ -133,6 +133,7 @@ class Scanner:
                     self._scan_folder(folder, pool, summary)
             with self.database.write() as conn:
                 rebuild_albums(conn)
+                execute_all(conn, SEARCH_INDEX)
                 conn.execute(
                     "INSERT OR REPLACE INTO setting VALUES ('last_scan', ?)",
                     (str(time.time_ns() // 1_000_000),),

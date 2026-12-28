@@ -10,6 +10,7 @@ license = "GPL-3.0-only"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = [
+    "anyio>=4",
     "starlette>=1.0",
     "uvicorn>=0.30",
     "mutagen>=1.47",

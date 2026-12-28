@@ -66,6 +66,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             body["playlists"] = {"playlist": [{"id": p["id"], "name": p["name"]} for p in PLAYLISTS]}
         elif name == "getPlaylist":
             body["playlist"] = next(p for p in PLAYLISTS if str(p["id"]) == query["id"])
+        elif name == "getStarred2":
+            body["starred2"] = {
+                "song": [song("suelta.wav"), song("nope.mp3")], "artist": {"name": "THE ñandú"},
+                "album": [{"name": "canción", "artist": "The Ñandú"}, {"name": "?", "artist": "?"}]}
         elif name == "getInternetRadioStations":
             body["internetRadioStations"] = {"internetRadioStation": RADIOS}
         self.reply(json.dumps({"subsonic-response": body}).encode())
@@ -110,7 +114,7 @@ def test_import_and_repeat(library, other):
     plan = migrate(library, source(other), "leo", dry_run=True)
     assert contents(library) == []
     text = report(plan, True)
-    assert "Would import: 4 playlists and 2 stations" in text and "\x1b" not in text
+    assert "Would import: 4 playlists, 3 favorites, and 2 stations" in text and "\x1b" not in text
     assert "not found: nope.mp3" in text and "Station skipped" in text
 
     migrate(library, source(other), "leo")
@@ -119,6 +123,14 @@ def test_import_and_repeat(library, other):
         assert [tuple(r) for r in conn.execute(
             "SELECT name, stream_url, homepage_url, relayed FROM radio ORDER BY id")] == [
             ("A", "http://a.test/x", None, 1), ("B", "https://b.test/x", "https://b.test", 0)]
+
+    assert "Favorite not found: song nope.mp3" in text
+    with library.connect() as conn:
+        assert [tuple(r) for r in conn.execute("""
+            SELECT m.title, a.name, r.name FROM user_item s LEFT JOIN media_file m ON m.id = s.media_id
+            LEFT JOIN album a ON a.id = s.album_id LEFT JOIN artist r ON r.id = s.artist_id
+            WHERE s.starred > 0 AND s.user_id = 1 ORDER BY s.id""")] == [
+            ("Suelta & <rara>", None, None), (None, "Canción", None), (None, None, "The Ñandú")]
 
     with library.write() as conn:
         conn.execute("DELETE FROM playlist_entry WHERE playlist_id = 1 AND position > 0")

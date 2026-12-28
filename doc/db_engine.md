@@ -1,6 +1,6 @@
 # Library Engine Proposal
 
-Status: **phases 1 to 3 implemented** in [server/](../server/README.md); phase 5 is written, but its Linux installer has not been tested on a real system. Phase 4 is pending. The rest of this document describes the complete design, so it includes parts that do not exist yet.
+Status: **all five phases implemented** in [server/](../server/README.md); the Linux installer and third-party phone apps have not been tested on real systems. The rest of this document is the design that was followed.
 
 Measured on a Windows development PC with a generated library of 50,000 small MP3 files: 22 seconds for the first scan and 0.8 seconds for a scan without changes. Real files and network disks will be slower.
 
@@ -79,7 +79,8 @@ Everything lives in a new `server/` folder in this repository. Dependencies: Sta
 | `tags.py`, `scanner.py` | Tag reading and incremental scanning |
 | `library.py` | Queries for folders, artists, albums, search, and playlists |
 | `response.py` | One data tree serialized as JSON, JSONP, or XML |
-| `auth.py`, `api.py` | Authentication and endpoints |
+| `auth.py`, `app.py` | Authentication and endpoints |
+| `userdata.py` | Favorites, ratings, plays, play queue, and playlist changes |
 | `media.py` | Audio with `Range` support, cover art, optional transcoding |
 | `importer.py` | Playlist and radio import |
 | `admin.py`, `admin_static/` | Admin sessions, admin API, and the web interface |
@@ -157,7 +158,7 @@ A separate page at `/admin`, built with plain HTML, CSS, and JavaScript. It is n
 | Section | Functions |
 | --- | --- |
 | Users | Create, disable, delete, change password, and choose which music folders each user can access |
-| Library | Add, disable, or remove music folders; start a scan; see progress, errors, and totals; set the scan schedule; purge missing files |
+| Library | Add, disable, or remove music folders; start a scan; see progress, errors, and totals; list damaged files to review; set the scan schedule; purge missing files |
 | Radio | Add, edit, and delete stations; choose direct or relayed playback for each one |
 
 Access rules:
@@ -229,7 +230,7 @@ A page served over HTTPS may be unable to play HTTP stations. Each station there
 
 1. **Neon Deck working:** configuration, database, scanner, authentication, JSON/XML, and the 9 runtime endpoints, plus `getMusicFolders`, `startScan`, and `getScanStatus`. The server also delivers the web app, which avoids CORS problems for the library API. It publishes only `index.html`, `manifest.webmanifest`, `sw.js`, `assets/`, `lib/`, and the `dist/` bundles.
 2. **HTTPS and administration:** proxy configuration, admin login, users, music folders, scanning, radio stations, and the per-station relay. Until this phase, setup is done from the command line, and the server must not be exposed to the internet.
-3. **Migration:** `import --url … --user …` calls `ping`, adopts the API version the server announces, and copies playlists and radio stations. Songs are matched by relative path, then by artist, album, title, and duration. Unmatched songs are listed, and `--dry-run` is supported. The first migration is from Subsonic 6.1.6.
+3. **Migration:** `import --url … --user …` calls `ping`, adopts the API version the server announces, and copies playlists, favorites, and radio stations. Songs are matched by relative path, then by artist, album, title, and duration. Unmatched songs are listed, and `--dry-run` is supported. The first migration is from Subsonic 6.1.6.
 4. **Subsonic apps:**
    - Browsing: `getArtists`, `getArtist`, `getAlbum`, `search2`, `search3`, `getAlbumList`, `getAlbumList2`, `getGenres`, `getSongsByGenre`, `getRandomSongs`.
    - User data: `star`, `unstar`, `getStarred`, `getStarred2`, `setRating`, `scrobble`, `getNowPlaying`, `getUser`, `getLicense`, `getPlayQueue`, `savePlayQueue`.

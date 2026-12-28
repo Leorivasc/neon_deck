@@ -81,15 +81,15 @@ class Api:
     def __init__(self, http):
         self.http = http
 
-    def raw(self, name, **params):
+    def raw(self, name, /, **params):
         return self.http.get(f"/rest/{name}", params={**LOGIN, **params})
 
-    def __call__(self, name, **params):
+    def __call__(self, name, /, **params):
         response = self.raw(name, f="json", **params)
         assert response.status_code == 200
         return response.json()["subsonic-response"]
 
-    def error(self, name, **params):
+    def error(self, name, /, **params):
         body = self(name, **params)
         assert body["status"] == "failed"
         return body["error"]["code"]

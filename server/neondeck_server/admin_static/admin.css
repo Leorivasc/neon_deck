@@ -29,7 +29,7 @@ table { border-collapse: collapse; width: 100%; margin-bottom: 16px; }
 th { text-align: left; font-size: 13px; font-weight: 500; color: var(--muted); }
 th, td { padding: 8px 10px 8px 0; border-bottom: 1px solid #17344a; vertical-align: middle; }
 td.actions { text-align: right; white-space: nowrap; } td.actions button { margin-left: 6px; }
-td.path { overflow-wrap: anywhere; } .off { color: var(--muted); }
+td.path { overflow-wrap: anywhere; } td.size { white-space: nowrap; } .off { color: var(--muted); }
 .hint { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
 dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin: 0 0 14px; }
 dt { color: var(--muted); font-size: 13px; } dd { margin: 0; font-size: 19px; }

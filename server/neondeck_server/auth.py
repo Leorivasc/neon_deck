@@ -58,7 +58,11 @@ def _encode(text: str) -> bytes:
 def _decode_password(password: str) -> str:
     if password.startswith("enc:"):
         try:
-            return bytes.fromhex(password[4:]).decode("utf-8")
+            raw = bytes.fromhex(password[4:])
         except ValueError:
-            pass
+            return password
+        try:
+            return raw.decode("utf-8")
+        except UnicodeDecodeError:  # Some clients send one byte for each letter.
+            return raw.decode("latin-1")
     return password

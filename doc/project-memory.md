@@ -39,7 +39,7 @@ This file captures the working memory for future sessions. Keep it short, factua
 
 ## Library Server
 
-- `server/` is an optional Python server; `doc/db_engine.md` holds its design and phase status. Phases 1 to 3 and 5 are implemented; the Linux installer still needs a test on a real system. Keep installation generic: no setting may assume one person's domain, paths, or distribution.
+- `server/` is an optional Python server; `doc/db_engine.md` holds its design and phase status. All five phases are implemented; the Linux installer still needs a test on a real system. Keep installation generic: no setting may assume one person's domain, paths, or distribution.
 - The deck must keep working with any Subsonic-compatible server. No deck feature may require `server/`.
 
 ## Login

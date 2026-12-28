@@ -151,7 +151,7 @@ function libraryStatus(status) {
             el("div", {}, el("dt", {}, name), el("dd", {}, value.toLocaleString())))),
         el("p", {}, scanSummary(status)),
         last && last.problem_count ? el("details", {},
-            el("summary", {}, `${last.problem_count} files or folders with problems`),
+            el("summary", {}, `${last.problem_count} problems in the last scan`),
             el("ul", {}, ...last.problems.map((text) => el("li", {}, text)))) : null,
         el("div", { className: "row" },
             el("button", { type: "button", className: "main", disabled: status.scanning,
@@ -190,8 +190,27 @@ function folderTable(folders) {
                 } }, "Remove")))), "No music folders yet.");
 }
 
+function fileSize(bytes) {
+    return bytes < 1000 ? `${bytes} bytes` : bytes < 1e6 ? `${(bytes / 1000).toFixed(1)} KB` : `${(bytes / 1e6).toFixed(1)} MB`;
+}
+
+function reviewList({ total, songs }) {
+    const list = table(["File on the server", "Size", "Reason"], songs.map((song) => el("tr", {},
+        el("td", { className: "path" }, song.path),
+        el("td", { className: "size" }, fileSize(song.size)), el("td", {}, song.reason))),
+    "No damaged files found.");
+    return total ? [
+        el("p", {}, `${total.toLocaleString()} songs could not be read and probably do not play. ` +
+            "Replace or delete the files yourself, then scan again. Nothing is deleted from here."),
+        list,
+        total > songs.length ? el("p", { className: "hint" }, `Showing the first ${songs.length}.`) : ""
+    ] : [list];
+}
+
 async function libraryTab(view) {
-    const [status, { folders }] = await Promise.all([api("GET", "status"), api("GET", "folders")]);
+    const [status, { folders }, review] = await Promise.all(
+        [api("GET", "status"), api("GET", "folders"), api("GET", "review")]);
+    const files = el("div", {}, ...reviewList(review));
     const live = el("div", {}, ...libraryStatus(status));
     const folderList = el("div", {}, folderTable(folders));
     const interval = [[0, "Only when the server starts"], [1, "Every hour"], [6, "Every 6 hours"],
@@ -208,11 +227,13 @@ async function libraryTab(view) {
                 return;
             }
             if (scanning && !next.scanning) {
-                const { folders: updated } = await api("GET", "folders");
+                const [{ folders: updated }, found] = await Promise.all(
+                    [api("GET", "folders"), api("GET", "review")]);
                 if (view !== drawing) {
                     return;
                 }
                 folderList.replaceChildren(folderTable(updated));
+                files.replaceChildren(...reviewList(found));
             }
             // Redrawing while idle would close the open list of problems.
             if (scanning || next.scanning) {
@@ -241,7 +262,8 @@ async function libraryTab(view) {
                 { path: fields.path.value, name: fields.name.value }, "Folder added. Scanning it now."),
             field("Full path on the server", { name: "path", required: true, placeholder: "D:\\Music or /srv/music" }),
             field("Name (optional)", { name: "name" }),
-            el("button", { className: "main" }, "Add folder")))
+            el("button", { className: "main" }, "Add folder"))),
+        el("section", {}, el("h2", {}, "Files to review"), files)
     ];
 }
 

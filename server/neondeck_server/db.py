@@ -6,7 +6,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 # media_file holds folders and songs. Paths are relative to the music folder
 # and use "/" on every platform; the music folder itself has the path "".
@@ -101,6 +101,18 @@ CREATE TABLE setting (
 """
 
 
+# Refills the search tables. Their row IDs are the IDs of the items.
+SEARCH_INDEX = """
+DELETE FROM search_media;
+INSERT INTO search_media (rowid, title, artist, album)
+    SELECT id, title, artist, album FROM media_file WHERE present = 1 AND path <> '';
+DELETE FROM search_album;
+INSERT INTO search_album (rowid, name, artist)
+    SELECT id, name, artist FROM album WHERE present = 1;
+DELETE FROM search_artist;
+INSERT INTO search_artist (rowid, name) SELECT id, name FROM artist WHERE present = 1;
+"""
+
 # Each entry upgrades the database from that version to the next one.
 MIGRATIONS = {
     1: """
@@ -121,6 +133,50 @@ CREATE TABLE admin_session (
     expires INTEGER NOT NULL
 ) WITHOUT ROWID;
 """,
+    # user_item refers to one song or folder, album, or artist in each row.
+    2: """
+CREATE TABLE user_item (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES user(id) ON DELETE CASCADE,
+    media_id INTEGER REFERENCES media_file(id) ON DELETE CASCADE,
+    album_id INTEGER REFERENCES album(id) ON DELETE CASCADE,
+    artist_id INTEGER REFERENCES artist(id) ON DELETE CASCADE,
+    starred INTEGER,
+    rating INTEGER,
+    play_count INTEGER NOT NULL DEFAULT 0,
+    last_played INTEGER,
+    CHECK ((media_id IS NOT NULL) + (album_id IS NOT NULL) + (artist_id IS NOT NULL) = 1),
+    UNIQUE (user_id, media_id),
+    UNIQUE (user_id, album_id),
+    UNIQUE (user_id, artist_id)
+);
+CREATE INDEX user_item_media ON user_item(media_id);
+CREATE INDEX user_item_album ON user_item(album_id);
+CREATE INDEX user_item_artist ON user_item(artist_id);
+CREATE TABLE play_queue (
+    user_id INTEGER PRIMARY KEY REFERENCES user(id) ON DELETE CASCADE,
+    current_id INTEGER REFERENCES media_file(id) ON DELETE SET NULL,
+    position_ms INTEGER NOT NULL,
+    changed INTEGER NOT NULL,
+    changed_by TEXT NOT NULL
+);
+CREATE INDEX play_queue_current ON play_queue(current_id);
+CREATE TABLE play_queue_entry (
+    user_id INTEGER NOT NULL REFERENCES play_queue(user_id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    media_id INTEGER NOT NULL REFERENCES media_file(id) ON DELETE CASCADE,
+    PRIMARY KEY (user_id, position)
+) WITHOUT ROWID;
+CREATE INDEX play_queue_entry_media ON play_queue_entry(media_id);
+CREATE INDEX media_genre ON media_file(genre COLLATE NOCASE);
+CREATE INDEX media_artist ON media_file(artist COLLATE NOCASE);
+CREATE VIRTUAL TABLE search_media USING fts5(
+    title, artist, album, tokenize = 'unicode61 remove_diacritics 2');
+CREATE VIRTUAL TABLE search_album USING fts5(
+    name, artist, tokenize = 'unicode61 remove_diacritics 2');
+CREATE VIRTUAL TABLE search_artist USING fts5(
+    name, tokenize = 'unicode61 remove_diacritics 2');
+""" + SEARCH_INDEX,
 }
 
 
@@ -172,10 +228,7 @@ class Database:
             self._keeper.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
     def _execute_all(self, script: str) -> None:
-        # executescript() would commit the surrounding transaction.
-        for statement in script.split(";"):
-            if statement.strip():
-                self._keeper.execute(statement)
+        execute_all(self._keeper, script)
 
     def _backup_before_upgrade(self, version: int) -> None:
         target = self.path.with_name(f"{self.path.stem}-schema{version}-{time.time_ns()}.db")
@@ -201,6 +254,13 @@ class Database:
 
     def close(self) -> None:
         self._keeper.close()
+
+
+def execute_all(conn: sqlite3.Connection, script: str) -> None:
+    # executescript() would commit the surrounding transaction.
+    for statement in script.split(";"):
+        if statement.strip():
+            conn.execute(statement)
 
 
 @contextmanager

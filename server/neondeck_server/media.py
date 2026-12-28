@@ -3,34 +3,96 @@
 import hashlib
 import io
 import os
+import re
 import tempfile
 import threading
 import warnings
 from pathlib import Path
 
+import anyio
 from PIL import Image, ImageOps
-from starlette.responses import FileResponse, Response
+from starlette.datastructures import Headers
+from starlette.responses import FileResponse, Response, StreamingResponse
 
-from .library import parse_id, song
+from .library import Library, parse_id
+from .mpeg import audio_start
 from .response import ApiError
 from .tags import MIME_TYPES, read_artwork
-from .transcoder import Transcoder
+from .transcoder import NO_STORE, Transcoder
 
+CHUNK = 64 * 1024
+RANGE = re.compile(r"bytes=(\d{0,18})-(\d{0,18})", re.ASCII)
 COVER_CACHE_BYTES = 256 * 1024 * 1024
 COVER_HEADERS = {"Cache-Control": "private, max-age=86400"}
 IMAGE_TYPES = {"JPEG": "image/jpeg", "PNG": "image/png", "GIF": "image/gif", "WEBP": "image/webp"}
 MAX_COVER_SIZE = 2000
 
 
-def stream(conn, folders: str, params: dict, transcoder: Transcoder) -> Response:
-    row = song(conn, folders, parse_id(params["id"], "Song"))
-    path = _full_path(conn, row["folder_id"], row["path"])
-    if not path.is_file():
-        raise ApiError(ApiError.NOT_FOUND, "The file is not available.")
+def stream(library: Library, params: dict, transcoder: Transcoder) -> Response:
+    row, path = _song_file(library, params["id"])
     bit_rate = transcoder.target(row["suffix"], row["bit_rate"], path, params)
     if bit_rate:
         return transcoder.respond(path, bit_rate)
-    return FileResponse(path, media_type=MIME_TYPES[row["suffix"]])
+    if row["suffix"] == "mp3" and params.get("format", "").lower() != "raw":
+        start = audio_start(path)
+        if start:
+            return FileTail(path, start, MIME_TYPES["mp3"])
+        if start is None and transcoder.program:  # Damaged, or another format inside.
+            return transcoder.respond(path, transcoder.bit_rate)
+    return FileResponse(path, media_type=MIME_TYPES[row["suffix"]], headers=NO_STORE)
+
+
+class FileTail(Response):
+    """A file without its first bytes, with support for ranges."""
+
+    def __init__(self, path: Path, start: int, media_type: str):
+        super().__init__(media_type=media_type)
+        self.path = path
+        self.start = start
+
+    async def __call__(self, scope, receive, send) -> None:
+        async with await anyio.open_file(self.path, "rb") as file:
+            total = await file.seek(0, os.SEEK_END) - self.start
+            first, last, status = 0, total - 1, 200
+            headers = {"Accept-Ranges": "bytes", **NO_STORE}
+            wanted = RANGE.fullmatch(Headers(scope=scope).get("range", ""))
+            if wanted and any(wanted.groups()):
+                begin, end = wanted.groups()
+                if begin:
+                    first, last = int(begin), min(int(end or last), last)
+                else:  # The last N bytes.
+                    first = max(0, total - int(end))
+                if first > last:
+                    headers["Content-Range"] = f"bytes */{total}"
+                    await Response(status_code=416, headers=headers)(scope, receive, send)
+                    return
+                status = 206
+                headers["Content-Range"] = f"bytes {first}-{last}/{total}"
+
+            async def chunks():
+                await file.seek(self.start + first)
+                left = last - first + 1
+                while left > 0 and (chunk := await file.read(min(CHUNK, left))):
+                    left -= len(chunk)
+                    yield chunk
+
+            headers["Content-Length"] = str(last - first + 1)
+            await StreamingResponse(chunks(), status, headers, self.media_type)(scope, receive, send)
+
+
+def download(library: Library, params: dict) -> Response:
+    """Always the original file."""
+    row, path = _song_file(library, params["id"])
+    return FileResponse(path, media_type=MIME_TYPES[row["suffix"]], headers=NO_STORE,
+                        filename=path.name)
+
+
+def _song_file(library: Library, value: str) -> tuple:
+    row = library.media_row(parse_id(value, "Song"), False)
+    path = _full_path(library.conn, row["folder_id"], row["path"])
+    if not path.is_file():
+        raise ApiError(ApiError.NOT_FOUND, "The file is not available.")
+    return row, path
 
 
 def _full_path(conn, folder_id: int, relative: str) -> Path:

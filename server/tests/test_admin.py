@@ -275,6 +275,27 @@ def test_folder_added_during_a_scan_is_scanned_after_it(library, tmp_path, monke
     assert len(runs) == 2 and not scanner.scanning
 
 
+def test_damaged_files_are_listed_for_review(panel, library, music, monkeypatch):
+    assert panel("GET", "review") == {"total": 0, "songs": []}
+    (music / "vacía.mp3").write_bytes(b"")
+    (music / "página.mp3").write_bytes(b"<html>404</html>")
+    (music / "normal.mka").write_bytes(b"not readable by Mutagen")
+    Scanner(library).run()
+    found = panel("GET", "review")
+    assert found["total"] == 2
+    assert {(song["path"], song["size"], song["reason"]) for song in found["songs"]} == {
+        (str(music / "vacía.mp3"), 0, "Empty file"),
+        (str(music / "página.mp3"), 16, "No audio recognized")}
+    monkeypatch.setattr(admin, "MAX_REVIEW", 1)
+    limited = panel("GET", "review")
+    assert limited["total"] == 2 and len(limited["songs"]) == 1
+
+    make_song(music / "vacía.mp3", title="Arreglada")
+    (music / "página.mp3").unlink()
+    Scanner(library).run()
+    assert panel("GET", "review")["total"] == 0
+
+
 def test_radio_management(panel):
     panel("POST", "radios", name="A", stream_url="http://a.test/live")
     panel("POST", "radios", name="B", stream_url="https://b.test/live")

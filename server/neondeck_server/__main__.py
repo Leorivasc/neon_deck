@@ -67,7 +67,7 @@ def build_parser() -> argparse.ArgumentParser:
     playlist.add_argument("--public", action="store_true")
 
     move = commands.add_parser(
-        "import", help="copy playlists and radio stations from another Subsonic server")
+        "import", help="copy playlists, favorites, and radio stations from another Subsonic server")
     move.add_argument("--url", required=True, help="address of the other server")
     move.add_argument("--user", required=True, help="user in the other server")
     move.add_argument("--to", help="user in this server (default: the same name)")

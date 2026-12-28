@@ -1,4 +1,4 @@
-"""Copies playlists and radio stations from another Subsonic-compatible server."""
+"""Copies playlists, favorites, and radio stations from another Subsonic-compatible server."""
 
 import hashlib
 import json
@@ -102,6 +102,9 @@ class Source:
         return _list(self.call("getInternetRadioStations").get("internetRadioStations"),
                      "internetRadioStation")
 
+    def favorites(self) -> dict:
+        return self.call("getStarred2").get("starred2") or {}
+
 
 class SongMatcher:
     """Finds the local copy of a song described by another server."""
@@ -162,6 +165,8 @@ class Plan:
     radios: list[tuple[str, str, str | None]] = field(default_factory=list)
     known_radios: int = 0
     problems: list[str] = field(default_factory=list)
+    favorites: list[tuple[str, int]] = field(default_factory=list)  # Column and local ID.
+    missing_favorites: list[str] = field(default_factory=list)
 
 
 def migrate(database: Database, source: Source, target: str, replace: bool = False,
@@ -179,25 +184,31 @@ def migrate(database: Database, source: Source, target: str, replace: bool = Fal
     source.connect()
     playlists = source.playlists()
     plan = Plan()
-    try:
+    radios, favorites = [], {}
+    try:  # Servers without these functions still have playlists.
         radios = source.radios()
-    except SourceError as problem:  # Servers without this function still have playlists.
-        radios = []
+    except SourceError as problem:
+        plan.problems.append(str(problem))
+    try:
+        favorites = source.favorites()
+    except SourceError as problem:
         plan.problems.append(str(problem))
 
     # Everything is downloaded before the database is locked.
     with database.connect() if dry_run else database.write() as conn:
-        _plan_playlists(conn, plan, playlists, users, source.user, target, replace)
+        matcher = SongMatcher(conn)
+        if (playlists or favorites) and not matcher.count:
+            raise ManageError(
+                "The library has no songs yet. Add the music folders and scan them first.")
+        _plan_playlists(conn, matcher, plan, playlists, users, source.user, target, replace)
+        _plan_favorites(conn, matcher, plan, favorites)
         _plan_radios(conn, plan, radios)
         if not dry_run:
-            _save(conn, plan)
+            _save(conn, plan, users[target.casefold()]["id"])
     return plan
 
 
-def _plan_playlists(conn, plan, playlists, users, source_user, target, replace):
-    matcher = SongMatcher(conn)
-    if playlists and not matcher.count:
-        raise ManageError("The library has no songs yet. Add the music folders and scan them first.")
+def _plan_playlists(conn, matcher, plan, playlists, users, source_user, target, replace):
     existing = defaultdict(list)
     for row in conn.execute("SELECT id, user_id, name FROM playlist ORDER BY id"):
         existing[row["user_id"], row["name"]].append(row["id"])
@@ -225,6 +236,25 @@ def _plan_playlists(conn, plan, playlists, users, source_user, target, replace):
         plan.playlists.append(item)
 
 
+def _plan_favorites(conn, matcher, plan, favorites):
+    albums = {(_text(row["name"]), _text(row["artist"])): row["id"] for row in conn.execute(
+        "SELECT id, name, artist FROM album WHERE present = 1")}
+    artists = {_text(row["name"]): row["id"] for row in conn.execute(
+        "SELECT id, name FROM artist WHERE present = 1")}
+    for kind, column, find in (
+        ("song", "media_id", matcher.find),
+        ("album", "album_id",
+         lambda item: albums.get((_text(item.get("name")), _text(item.get("artist"))))),
+        ("artist", "artist_id", lambda item: artists.get(_text(item.get("name")))),
+    ):
+        for item in _list(favorites, kind):
+            if number := find(item):
+                plan.favorites.append((column, number))
+            else:
+                name = item.get("path") or item.get("title") or item.get("name")
+                plan.missing_favorites.append(f"{kind} {name}")
+
+
 def _plan_radios(conn, plan, radios):
     known = {row["stream_url"] for row in conn.execute("SELECT stream_url FROM radio")}
     for radio in radios:
@@ -246,8 +276,14 @@ def _plan_radios(conn, plan, radios):
         plan.radios.append((name, url, homepage))
 
 
-def _save(conn, plan):
+def _save(conn, plan, user_id):
     now = time.time_ns()
+    # The list comes with the newest first. Existing favorites keep their date.
+    for age, (column, number) in enumerate(plan.favorites):
+        conn.execute(
+            f"""INSERT INTO user_item (user_id, {column}, starred) VALUES (?, ?, ?)
+                ON CONFLICT (user_id, {column}) DO UPDATE SET
+                    starred = ifnull(starred, excluded.starred)""", (user_id, number, now - age * 10**9))
     for item in plan.playlists:
         if item.action == "add":
             playlist_id = conn.execute(
@@ -279,10 +315,11 @@ def report(plan: Plan, dry_run: bool) -> str:
                      f"{labels[item.action]}")
         lines += [f"  not found: {song}" for song in item.missing]
     lines += [f"Station: {name}" for name, _, _ in plan.radios]
+    lines += [f"Favorite not found: {name}" for name in plan.missing_favorites]
     lines += plan.problems
     saved = sum(item.action in ("add", "replace") for item in plan.playlists)
-    lines.append(f"{'Would import' if dry_run else 'Imported'}: {saved} playlists and "
-                 f"{len(plan.radios)} stations. Already here: "
+    lines.append(f"{'Would import' if dry_run else 'Imported'}: {saved} playlists, "
+                 f"{len(plan.favorites)} favorites, and {len(plan.radios)} stations. Already here: "
                  f"{sum(item.action == 'exists' for item in plan.playlists)} playlists and "
                  f"{plan.known_radios} stations.")
     if dry_run:

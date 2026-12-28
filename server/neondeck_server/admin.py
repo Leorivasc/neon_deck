@@ -35,6 +35,8 @@ SESSION_SECONDS = 12 * 3600
 MIN_PASSWORD = 10
 MAX_BODY = 64 * 1024
 MAX_PROBLEMS = 200
+MAX_REVIEW = 500
+NO_DURATION = ("mka", "shn")  # Mutagen cannot read these, so a missing duration is normal.
 HEADERS = {
     "Cache-Control": "no-store",
     "Content-Security-Policy": (
@@ -85,6 +87,7 @@ class Admin:
         # Method and resource, with True when the path ends in an item ID.
         self.actions = {
             ("GET", "status", False): self._status,
+            ("GET", "review", False): self._review,
             ("GET", "certificate", False): self._certificate_info,
             ("GET", "users", False): self._users,
             ("POST", "users", False): self._add_user,
@@ -231,6 +234,21 @@ class Admin:
             "conversion": {"program": self.transcoder.program, "problem": self.transcoder.problem,
                            "missing": self.transcoder.missing},
         }
+
+    def _review(self, body: dict) -> dict:
+        """Songs that are probably damaged: empty, or without recognizable audio."""
+        marks = ", ".join("?" * len(NO_DURATION))
+        with self.database.connect() as conn:
+            rows = conn.execute(
+                f"""SELECT m.id, f.path AS root, m.path, m.size FROM media_file m
+                    JOIN music_folder f ON f.id = m.folder_id
+                    WHERE m.is_dir = 0 AND m.present = 1 AND f.enabled = 1
+                        AND (m.size = 0 OR (m.duration IS NULL AND m.suffix NOT IN ({marks})))
+                    ORDER BY f.id, m.path COLLATE NOCASE""", NO_DURATION).fetchall()
+        return {"total": len(rows), "songs": [
+            {"id": row["id"], "path": str(Path(row["root"], row["path"])), "size": row["size"],
+             "reason": "No audio recognized" if row["size"] else "Empty file"}
+            for row in rows[:MAX_REVIEW]]}
 
     def _certificate_info(self, body: dict) -> dict:
         if not self.config.public_url:

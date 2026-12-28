@@ -109,7 +109,7 @@ def test_stream(api, music):
 def test_covers(api, music):
     album = find(api, "The Ñandú", "Canción")
     song = find(api, "The Ñandú", "Canción", "Dos")
-    for cover_id in (album["id"], song["id"], f"al-{song['albumId']}", f"ar-{song['artistId']}"):
+    for cover_id in (album["id"], song["id"], song["albumId"], song["artistId"]):
         for _ in range(2):  # Created, then cached.
             response = api.raw("getCoverArt", id=cover_id, size=100)
             assert Image.open(io.BytesIO(response.content)).size == (100, 67)
@@ -170,6 +170,8 @@ def flatten(value, path=""):
 
 def flatten_xml(element, path=""):
     result = [(f"{path}/{key}", value) for key, value in element.attrib.items()]
+    if element.text and element.text.strip():
+        result.append((f"{path}/value" if element.attrib else path, element.text))
     for item in element:
         result += flatten_xml(item, f"{path}/{item.tag.partition('}')[2]}")
     return result

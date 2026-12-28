@@ -2,7 +2,7 @@
 
 An optional audio library server for Neon Deck. It indexes your music folders and answers with the Subsonic API. Neon Deck also works with Subsonic, Airsonic, and other compatible servers; in that case this folder is not needed.
 
-Status: phases 1 to 3 of [the design](../doc/db_engine.md), and audio conversion. It serves Neon Deck and has a web admin page. Most calls used by other Subsonic apps are not available yet.
+It serves Neon Deck and other Subsonic apps, and has a web admin page. The design is in [db_engine.md](../doc/db_engine.md).
 
 ## Install
 
@@ -65,7 +65,7 @@ User passwords must be recoverable because of how Subsonic tokens work, so they 
 
 | Tab | Functions |
 | --- | --- |
-| Library | Totals, scan progress and problems, scan schedule, music folders, and forgetting missing songs |
+| Library | Totals, scan progress and problems, scan schedule, music folders, damaged files to review, and forgetting missing songs |
 | Users | Add, disable, or delete users, change passwords, and choose the music folders each one can use |
 | Radio | Add, edit, or delete stations, and choose direct or relayed playback |
 | Server | Certificate expiry, audio conversion status, and admin password |
@@ -76,7 +76,7 @@ User passwords must be recoverable because of how Subsonic tokens work, so they 
 
 ## Move from Another Server
 
-`import` copies playlists and radio stations from Subsonic, Airsonic, or another compatible server. It only reads from that server, and does not copy music files, users, or ratings. Add the music folders here and scan them first.
+`import` copies playlists, favorites, and radio stations from Subsonic, Airsonic, or another compatible server. It only reads from that server, and does not copy music files, users, or ratings. Add the music folders here and scan them first.
 
 ```text
 neondeck-server import --url http://OTHER-SERVER:4040 --user NAME --dry-run
@@ -141,6 +141,22 @@ After that, open `/admin` through the public address, from the local network. `h
 
 Failed logins are limited in 10-minute windows: 10 for each user and address, 50 for each address, and 5 for the admin page.
 
+## Other Subsonic Apps
+
+Use the address of the server with a user name and password from the admin page. Apps on other devices need HTTPS; see above. Both XML and JSON are supported, with password or token login, as API version 1.16.1.
+
+| Function | Available |
+| --- | --- |
+| Browsing by folder, artist, album, and genre; album lists; random songs | Yes |
+| Search | Yes; ignores accents and matches the start of words |
+| Favorites, ratings, play counts, now playing, and saved play queue | Yes, separate for each user |
+| Playlists | Create, change, and delete your own; read the public ones |
+| Download | Original file, one song at a time |
+| Artist biographies, similar songs, and lyrics | Answered as empty |
+| Podcasts, bookmarks, shares, video, jukebox, chat, and user management | No; answered with an error |
+
+Play counts come from the apps that report them. Neon Deck does not report plays.
+
 ## Audio Conversion
 
 Browsers cannot play WMA, APE, WavPack, Musepack, TTA, Shorten, DSF, AIFF, or Apple Lossless reliably. With `ffmpeg` the server converts them to MP3 while they play. The files are not changed. Without it, the original file is sent and those songs may not play.
@@ -150,7 +166,9 @@ There are two ways to get `ffmpeg`; restart the server afterwards:
 - Install it from your system. On openSUSE, `sudo zypper install ffmpeg-7`. The distribution's build may leave out some formats, such as WMA Pro and WMA Lossless.
 - Install a complete build only for this server: `python -m pip install -e "server[ffmpeg]"`, with the environment's Python. It is used first when both are present.
 
-The **Server** tab in `/admin` shows which one is in use and any format it cannot read. Set `ffmpeg` or `transcode_bit_rate` in `config.toml` to change the defaults. Apps can also ask for MP3 or a lower bit rate with the standard `format` and `maxBitRate` parameters, and `format=raw` always returns the original.
+The **Server** tab in `/admin` shows which one is in use and any format it cannot read. MP3 files that begin with zeros, a WAV header, or other data are also repaired while they play, because Firefox rejects them.
+
+Set `ffmpeg` or `transcode_bit_rate` in `config.toml` to change the defaults. Apps can also ask for MP3 or a lower bit rate with the standard `format` and `maxBitRate` parameters, and `format=raw` always returns the original.
 
 ## Backups
 

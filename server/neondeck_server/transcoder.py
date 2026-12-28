@@ -13,6 +13,8 @@ from starlette.responses import PlainTextResponse, StreamingResponse
 LOG = logging.getLogger(__name__)
 CHUNK = 64 * 1024
 MAX_CONVERSIONS = 8
+# Browsers reuse a song without asking again, even after the file or its conversion changed.
+NO_STORE = {"Cache-Control": "no-store"}
 START_SECONDS = 60  # A sleeping disk can take a while to answer.
 MP3_RATES = (32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320)
 
@@ -52,6 +54,10 @@ class Transcoder:
         self.missing = sorted(
             {name for names in DECODERS.values() for name in names} - decoders)
 
+    @property
+    def converted(self) -> frozenset:
+        return frozenset(DECODERS) if self.program else frozenset()
+
     def target(self, suffix: str, bit_rate: int | None, path: Path, params: dict) -> int | None:
         """Returns the MP3 bit rate to convert to, or None to send the original."""
         wanted = params.get("format", "").lower()
@@ -80,7 +86,7 @@ class ConvertedResponse(StreamingResponse):
 
     def __init__(self, transcoder: Transcoder, path: Path, bit_rate: int):
         super().__init__(self._audio(), media_type="audio/mpeg",
-                         headers={"Accept-Ranges": "none"})
+                         headers={"Accept-Ranges": "none", **NO_STORE})
         self.transcoder = transcoder
         self.path = path
         self.bit_rate = bit_rate

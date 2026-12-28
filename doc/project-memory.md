@@ -37,6 +37,11 @@ This file captures the working memory for future sessions. Keep it short, factua
   - `lib/vectorscope.js`
   - `lib/progressbar.js`
 
+## Library Server
+
+- `server/` is an optional Python server; `doc/db_engine.md` holds its design and phase status. Phases 1 to 3 and 5 are implemented; the Linux installer still needs a test on a real system. Keep installation generic: no setting may assume one person's domain, paths, or distribution.
+- The deck must keep working with any Subsonic-compatible server. No deck feature may require `server/`.
+
 ## Login
 
 - `SubsonicClient.login()` retries with the server's API version after error 30; `config.apiVersion` stores the result. It returns `accepted`, `rejected`, or `unavailable`; only `rejected` (error codes 40 to 44) may clear the saved login, queue, and layout.
@@ -126,6 +131,7 @@ sepia(100%) saturate(2800%) hue-rotate(2deg) brightness(220%) contrast(110%)
 - Keep server playback starting through `Player.playSongById()` so radio mode is left correctly.
 - Not implemented: `.pls`/`.m3u` resolution, ICY or Shoutcast now-playing titles, automatic reconnect.
 - Titles come only from Icecast `status-json.xsl` (`lib/radiometadata.js`). Some servers answer that path with endless audio, so keep the content-type check and timeout.
+- For stations relayed by the optional server (`/radio/<id>/live` with `sig`), the status page is next to the stream and needs the same query. Do not request it at the root.
 
 ## Parked Features
 

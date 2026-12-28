@@ -19,6 +19,7 @@ There is no module loader or ES module migration. App-owned scripts still rely o
 | `lib/sketch.js` | Main p5 sketch, setup flow, playback, playlists, and high-level orchestration. |
 | `lib/layoutmanager.js` | Owns panel layout, layout drag/resize state, element-panel ownership, and layout serialization. |
 | `lib/audioeffects.js` | Owns p5.sound routing, three-band EQ, reverb, volume, balance, rate, and change-gated audio parameter updates. |
+| `server/` | Optional Subsonic-compatible library server in Python. The deck uses it only through the Subsonic API. See `doc/db_engine.md`. |
 | `lib/subsonic.js` | Subsonic REST client, token auth query generation, login with API version fallback, response normalization. Lyrics API support is commented out for now. |
 | `lib/filebrowser.js` | Browses Subsonic indexes and music directories. Adds selected songs to the local playlist. |
 | `lib/player.js` | Loads streams, owns the active `p5.SoundFile`, and advances playback. |
@@ -206,7 +207,7 @@ sequenceDiagram
 
 The PWA layer is progressive: unsupported browsers, `file://` use, and non-secure non-localhost origins continue to run the app as a normal web page. On HTTPS or localhost, `index.html` registers `sw.js` after window load.
 
-`sw.js` uses a versioned app-shell cache. It precaches local static files and removes older cache versions on activation. Navigations try the network first and fall back to cached `index.html`; local static files use cache-first behavior. Requests outside the app origin, audio requests, and Subsonic-style paths such as `/rest/`, `/stream`, `/download`, and `/getCoverArt` are not intercepted, so authenticated media and API traffic remain controlled by the normal network flow.
+`sw.js` uses a versioned app-shell cache. It never handles `/admin` or `/radio/`, which belong to the optional server. It precaches local static files and removes older cache versions on activation. Navigations try the network first and fall back to cached `index.html`; local static files use cache-first behavior. Requests outside the app origin, audio requests, and Subsonic-style paths such as `/rest/`, `/stream`, `/download`, and `/getCoverArt` are not intercepted, so authenticated media and API traffic remain controlled by the normal network flow.
 
 ## App Bundle
 
@@ -556,7 +557,7 @@ flowchart LR
 - Entering radio mode calls `Player.halt()`, which also cancels a load or maintenance gap in progress through `loadToken`.
 - Stations come from `SubsonicClient.getInternetRadioStations()`. `RadioList` extends `PlayList`, so `radiolist.js` must follow `playlist.js` in the bundle order.
 - Station changes swap only the media element inside `RadioStream`, so the FX routing stays in place.
-- While a station plays, `RadioMetadata` polls `/status-json.xsl` on its server every 10 seconds. It reads only JSON replies, with a timeout, because some servers answer that path with endless audio. It stops after three failures.
+- While a station plays, `RadioMetadata` polls `/status-json.xsl` on its server every 10 seconds. For stations relayed by the optional server it asks for `status-json.xsl` next to the stream, with the same signed query. It reads only JSON replies, with a timeout, because some servers answer that path with endless audio. It stops after three failures.
 - `PlayerControl.setTarget()` points the transport buttons at `Radio` or `Player`.
 - Any server track goes through `Player.playSongById()`, whose `onBeforePlay` hook calls `Radio.deactivate()`.
 - `Radio` exposes `playSong`, `stopSong`, `playNext`, and `playPrevious` with `supportsPause = false`.

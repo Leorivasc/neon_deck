@@ -45,9 +45,13 @@ Clicking a station in `RADIO` halts server playback and streams it. While on air
 
 `NOW PLAYING` shows the song on air when the station's server publishes an Icecast status page (`/status-json.xsl`) that allows CORS; otherwise it shows the station name.
 
-Stations are managed in the Subsonic web interface (Settings, Internet TV/radio). Each needs a direct `http(s)` stream URL; `.pls` and `.m3u` files are not resolved.
+Stations are managed on your server: in Subsonic, under Settings, Internet TV/radio; in the optional server, on its admin page. Each needs a direct `http(s)` stream URL; `.pls` and `.m3u` files are not resolved.
 
-FX, balance, and visualizers need the station to send CORS headers. Without them the station still plays and the volume slider works, and `DATA FEED` says so. A deck served over HTTPS may also be unable to play plain HTTP stations.
+FX, balance, and visualizers need the station to send CORS headers. Without them the station still plays and the volume slider works, and `DATA FEED` says so. A deck served over HTTPS may also be unable to play plain HTTP stations. The optional server can relay a station to avoid both limits.
+
+## Optional Library Server
+
+Neon Deck connects to Subsonic, Airsonic, and other compatible servers. If you do not have one, the optional server in [server/](server/README.md) indexes your music folders, serves the deck from the same address, and has a web admin page. It needs Python; the deck itself does not.
 
 ## First Run
 
@@ -180,6 +184,7 @@ The runtime is a static browser app:
 - `lib/p5.js` and `lib/p5.sound.js` remain separate third-party libraries.
 - `assets/` contains local audio, icons, and app artwork.
 - `doc/` contains the detailed architecture and project memory.
+- `server/` contains the optional library server. The deck does not depend on it.
 
 For the full internal file map, including every source file in `lib/`, see [doc/architecture.md](doc/architecture.md).
 

@@ -1,0 +1,32 @@
+[Unit]
+Description=Neon Deck library server
+Documentation=https://github.com/Leorivasc/neon_deck
+Wants=network-online.target
+# Music on a network or external disk should be mounted first.
+After=network-online.target remote-fs.target
+
+[Service]
+User=neondeck
+Group=neondeck
+ExecStart=/opt/neondeck/venv/bin/neondeck-server --config /etc/neondeck/config.toml serve
+Restart=on-failure
+RestartSec=5
+StateDirectory=neondeck
+StateDirectoryMode=0700
+UMask=0077
+
+# The server only needs to write to its own data folder.
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+PrivateDevices=true
+NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,189 @@
+# Neon Deck Server
+
+An optional audio library server for Neon Deck. It indexes your music folders and answers with the Subsonic API. Neon Deck also works with Subsonic, Airsonic, and other compatible servers; in that case this folder is not needed.
+
+Status: phases 1 to 3 of [the design](../doc/db_engine.md), and audio conversion. It serves Neon Deck and has a web admin page. Most calls used by other Subsonic apps are not available yet.
+
+## Install
+
+Python 3.11 or later is required.
+
+### Linux Service
+
+On a distribution with systemd, such as openSUSE, Debian, Ubuntu, or Fedora, this installs the server and Neon Deck in `/opt/neondeck` and starts them with the system. Run it from the repository root; run it again after updating the repository to upgrade:
+
+```bash
+sudo sh server/deploy/install-linux.sh
+sudo /usr/local/bin/neondeck-server admin set-password
+```
+
+| Item | Location |
+| --- | --- |
+| Configuration | `/etc/neondeck/config.toml`; restart after changing it |
+| Database, covers, and daily backups | `/var/lib/neondeck` |
+| Commands | `sudo /usr/local/bin/neondeck-server ...`, which adds `--config` and uses the service account |
+| Restart, status, and log | `sudo systemctl restart neondeck`, `systemctl status neondeck`, `sudo journalctl -u neondeck` |
+| Remove the program and keep the data | `sudo sh server/deploy/install-linux.sh --uninstall` |
+
+- **The service runs as the user `neondeck`, which must be able to read the music.** Test a folder with `sudo runuser -u neondeck -- ls /path/to/music`. If it fails, grant access with a group or an ACL, for example `sudo setfacl -R -m u:neondeck:rX,d:u:neondeck:rX /path/to/music`, and make sure the parent folders can be entered.
+- `/admin` is available at `http://127.0.0.1:4040/admin` on that computer. On a computer without a screen, use an SSH tunnel: `ssh -L 4040:127.0.0.1:4040 USER@SERVER`. For normal use, set up HTTPS as described below.
+- With SELinux enforcing, a web server may need permission to reach the service: `sudo setsebool -P httpd_can_network_connect 1`.
+- If another program uses port 4040, as Subsonic does by default, set `port` in the configuration.
+
+### Manual
+
+From the repository root:
+
+```powershell
+# Windows
+py -m venv server\.venv
+server\.venv\Scripts\python.exe -m pip install -e server
+```
+
+```bash
+# Linux
+python3 -m venv server/.venv
+server/.venv/bin/python -m pip install -e server
+```
+
+To start the server in the background when you sign in to Windows, run `powershell -ExecutionPolicy Bypass -File server\deploy\install-windows.ps1` after that. Add `-Config FILE` if you use a configuration file, or `-Uninstall` to undo it.
+
+The manual installation creates the `neondeck-server` command in `server\.venv\Scripts\` or `server/.venv/bin/`. The examples below use only its name; write the full path if the environment is not active.
+
+## First Run
+
+```text
+neondeck-server admin set-password
+neondeck-server serve
+```
+
+Open `http://127.0.0.1:4040/admin`, sign in with the admin password, and add a music folder and a user. Then open `http://127.0.0.1:4040/` and sign in to Neon Deck with that user. The library is scanned every time the server starts, and songs appear as they are indexed. Press `↻` in `BROWSER` to refresh the list.
+
+User passwords must be recoverable because of how Subsonic tokens work, so they are stored unencrypted in the database. **Use passwords that are not used anywhere else.** The admin password is separate and only its hash is stored.
+
+## Admin Page
+
+| Tab | Functions |
+| --- | --- |
+| Library | Totals, scan progress and problems, scan schedule, music folders, and forgetting missing songs |
+| Users | Add, disable, or delete users, change passwords, and choose the music folders each one can use |
+| Radio | Add, edit, or delete stations, and choose direct or relayed playback |
+| Server | Certificate expiry, audio conversion status, and admin password |
+
+- `/admin` answers only to the local network. Set `admin_networks` to change the allowed ranges.
+- A relayed station plays through this server, so an HTTP station works on an HTTPS page with effects and visualizers. It uses the server's bandwidth for each listener. The URL must be the audio stream itself, not a `.pls` or `.m3u` file.
+- If you forget the admin password, run `admin set-password` again. It also closes the open admin sessions.
+
+## Move from Another Server
+
+`import` copies playlists and radio stations from Subsonic, Airsonic, or another compatible server. It only reads from that server, and does not copy music files, users, or ratings. Add the music folders here and scan them first.
+
+```text
+neondeck-server import --url http://OTHER-SERVER:4040 --user NAME --dry-run
+neondeck-server import --url http://OTHER-SERVER:4040 --user NAME
+```
+
+It asks for the password of that user in the other server. `--dry-run` shows the result, including songs that were not found, without saving anything.
+
+- Both servers can run at the same time if they use different ports.
+- Songs are matched by their path inside the music folder, then by artist, title, album, and duration.
+- Only playlists that the user can see are copied. They go to the local user with the same name as their owner. Use `--to NAME` for a different local user; playlists whose owner does not exist here also go to that user.
+- Repeating the import skips playlists with the same name and stations with the same address. `--replace` updates those playlists and discards changes made to them here.
+
+## Commands
+
+Everything except the admin password can also be done on the admin page.
+
+| Command | Purpose |
+| --- | --- |
+| `serve [--no-scan]` | Start the server |
+| `admin set-password` | Set or replace the admin password |
+| `scan` | Scan now; also works while the server is running |
+| `user add NAME`, `user password NAME` | Create a user or change the password |
+| `folder add PATH [--name NAME]` | Add a music folder |
+| `radio add NAME URL [--homepage URL] [--relay \| --direct]` | Add an internet radio station; HTTP stations are relayed by default |
+| `playlist add FILE.m3u --user NAME [--name NAME] [--public]` | Import a playlist; scan the music first |
+| `backup [FOLDER] [--keep N]`, `restore FILE` | Save or recover the database |
+| `import --url URL --user NAME [--to NAME] [--replace] [--dry-run]` | Copy playlists and stations from another server |
+| `user`, `folder`, `radio`, `playlist` + `list` or `remove ID` | List or remove items |
+
+Removing a user also removes their playlists. Removing a music folder removes its songs from the library and from playlists. Music files are never changed.
+
+Global options go before the command: `--config FILE` and `--verbose`, which logs each request without its credentials.
+
+## Configuration
+
+Everything has a default. To change something, copy [config.example.toml](config.example.toml) to `config.toml` and add `--config server/config.toml` to every command.
+
+The database is stored in `%LOCALAPPDATA%\neondeck-server` on Windows and `~/.local/share/neondeck-server` on Linux, unless `data_dir` is set.
+
+The server listens only on this computer. It refuses any other address unless `tls_cert` and `tls_key` point to a PEM certificate and its key.
+
+## HTTPS and Internet Access
+
+The suggested setup is an HTTPS proxy on the same machine, with this server behind it on `127.0.0.1`:
+
+1. Point your domain to the machine and open the HTTPS port in the router. Do not open port 4040.
+2. Configure the proxy from a sample in [deploy/](deploy/), changing the domain and paths:
+   - [Caddyfile.own-certificate](deploy/Caddyfile.own-certificate): your own PEM certificate and key, from any provider.
+   - [Caddyfile.automatic](deploy/Caddyfile.automatic): Caddy obtains and renews the certificate.
+   - [nginx.conf](deploy/nginx.conf): your own certificate with nginx.
+3. Set `public_url` in `config.toml` to the address people use, and restart the server.
+
+After that, open `/admin` through the public address, from the local network. `http://127.0.0.1:4040/admin` is refused when `public_url` is set.
+
+- **The proxy must overwrite `X-Forwarded-For` or append the visitor's address to it.** The server uses it to limit logins and to keep `/admin` local. If the proxy leaves the header out, `/admin` is refused. If it passes on what the visitor sent, the visitor could pretend to be local.
+- The proxy must run on the same machine; forwarding headers from other addresses are ignored.
+- If `/admin` is refused at home, the router may be making local visits look external. Point the domain to the server's internal address in your local DNS.
+- Keep the key outside this repository, readable only by the proxy account. Restart or reload the proxy after replacing a certificate.
+- Do not log query strings in the proxy, because Subsonic credentials travel in them.
+- To convert a PFX file: `openssl pkcs12 -in cert.pfx -nokeys -out fullchain.pem` and `openssl pkcs12 -in cert.pfx -nocerts -nodes -out private.key`.
+
+Failed logins are limited in 10-minute windows: 10 for each user and address, 50 for each address, and 5 for the admin page.
+
+## Audio Conversion
+
+Browsers cannot play WMA, APE, WavPack, Musepack, TTA, Shorten, DSF, AIFF, or Apple Lossless reliably. With `ffmpeg` the server converts them to MP3 while they play. The files are not changed. Without it, the original file is sent and those songs may not play.
+
+There are two ways to get `ffmpeg`; restart the server afterwards:
+
+- Install it from your system. On openSUSE, `sudo zypper install ffmpeg-7`. The distribution's build may leave out some formats, such as WMA Pro and WMA Lossless.
+- Install a complete build only for this server: `python -m pip install -e "server[ffmpeg]"`, with the environment's Python. It is used first when both are present.
+
+The **Server** tab in `/admin` shows which one is in use and any format it cannot read. Set `ffmpeg` or `transcode_bit_rate` in `config.toml` to change the defaults. Apps can also ask for MP3 or a lower bit rate with the standard `format` and `maxBitRate` parameters, and `format=raw` always returns the original.
+
+## Backups
+
+`backup` saves a dated copy of the database in `backups`, inside the data folder, or in the folder you choose. It works while the server is running. The Linux service does it every day and keeps the last 14.
+
+```text
+neondeck-server backup
+neondeck-server restore FILE
+```
+
+Stop the server before `restore`. The current database is saved first, as `before-restore-…db`. Backups include users, playlists, stations, and settings, but not music or `config.toml`. They contain the user passwords, so store them safely; copy them to another disk to be protected if this one fails.
+
+## Upgrades
+
+The database is upgraded when the new version first opens it. A copy named `library-schema…db` is saved next to it first. It contains the user passwords, so delete it when you no longer need it.
+
+## Library Rules
+
+- Missing files are hidden but keep their ID, so they return to playlists if they come back. A renamed or moved file is a new song.
+- If a music folder is missing or has no music, it is skipped and its songs are kept. This protects the library when a disk is not mounted.
+- Files without tags use their folders, as in `Artist/Album/01 - Title.mp3`.
+- The cover is an image in the album folder, preferably `cover` or `folder`, or else the embedded one.
+
+## License
+
+GNU General Public License, version 3. See [LICENSE](LICENSE).
+
+## Tests
+
+```text
+python -m pip install -e "server[test]"
+cd server
+python -m pytest
+```
+
+The conversion tests are skipped without `ffmpeg`. Some tests use an `airsonic-advanced` checkout next to this repository and are skipped without it.

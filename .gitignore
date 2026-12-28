@@ -5,3 +5,11 @@ Firefox * profile.json
 
 # Local build tooling dependencies.
 dist/.tools/
+
+# Library engine virtual environment.
+server/.venv/
+server/config.toml
+server/data/
+server/**/__pycache__/
+server/.pytest_cache/
+server/*.egg-info/

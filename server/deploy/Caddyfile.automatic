@@ -1,0 +1,6 @@
+# HTTPS with a certificate that Caddy requests and renews by itself.
+# The domain must point here, and port 80 or 443 must be reachable from the internet.
+
+music.example.com {
+	reverse_proxy 127.0.0.1:4040
+}

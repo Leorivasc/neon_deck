@@ -1,0 +1,16 @@
+[Unit]
+Description=Back up the Neon Deck library database
+
+[Service]
+Type=oneshot
+User=neondeck
+Group=neondeck
+ExecStart=/opt/neondeck/venv/bin/neondeck-server --config /etc/neondeck/config.toml backup --keep 14
+StateDirectory=neondeck
+StateDirectoryMode=0700
+UMask=0077
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateNetwork=true
+NoNewPrivileges=true

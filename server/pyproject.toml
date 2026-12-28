@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "neondeck-server"
+version = "0.1.0"
+description = "Optional Subsonic-compatible audio library server for Neon Deck"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = [
+    "starlette>=1.0",
+    "uvicorn>=0.30",
+    "mutagen>=1.47",
+    "pillow>=11",
+]
+
+[project.optional-dependencies]
+# A complete ffmpeg for systems without one, or with a limited one.
+ffmpeg = ["imageio-ffmpeg>=0.6"]
+test = ["pytest>=8", "httpx2", "xmlschema>=3"]
+
+[project.scripts]
+neondeck-server = "neondeck_server.__main__:main"
+
+[tool.setuptools]
+packages = ["neondeck_server"]
+
+[tool.setuptools.package-data]
+neondeck_server = ["admin_static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

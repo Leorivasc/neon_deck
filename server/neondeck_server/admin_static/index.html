@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Neon Deck Admin</title>
+  <link rel="stylesheet" href="/admin/admin.css">
+  <script src="/admin/admin.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>Neon Deck <span>library admin</span></h1>
+    <nav id="tabs" hidden>
+      <button type="button" data-tab="library">Library</button>
+      <button type="button" data-tab="users">Users</button>
+      <button type="button" data-tab="radio">Radio</button>
+      <button type="button" data-tab="server">Server</button>
+      <button type="button" id="logout" class="quiet">Sign out</button>
+    </nav>
+  </header>
+  <p id="message" role="status" aria-live="polite"></p>
+  <main id="main"></main>
+  <noscript>This page needs JavaScript.</noscript>
+</body>
+</html>

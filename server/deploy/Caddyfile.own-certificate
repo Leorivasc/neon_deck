@@ -2,6 +2,14 @@
 # fullchain.pem must contain the certificate followed by its intermediate chain.
 # To use another port, write it after the domain: music.example.com:8443
 
+{
+	servers {
+		timeouts {
+			read_header 15s
+		}
+	}
+}
+
 music.example.com {
 	tls /etc/neondeck/fullchain.pem /etc/neondeck/private.key
 	reverse_proxy 127.0.0.1:4040

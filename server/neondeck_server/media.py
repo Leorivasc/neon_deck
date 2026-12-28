@@ -108,8 +108,8 @@ class CoverArt:
         self._trim_lock = threading.Lock()
         self._written = 0
 
-    def respond(self, conn, folders: str, params: dict) -> Response:
-        source = self._find(conn, folders, params["id"])
+    def respond(self, library: Library, params: dict) -> Response:
+        source = self._find(library, params["id"])
         size = params.get("size", "")
         if size and not (size.isascii() and size.isdecimal() and int(size[:9]) > 0):
             raise ApiError(ApiError.GENERIC, "Invalid size.")
@@ -120,7 +120,8 @@ class CoverArt:
                 Image.DecompressionBombWarning) as error:
             raise ApiError(ApiError.NOT_FOUND, "Cover art could not be read.") from error
 
-    def _find(self, conn, folders: str, cover_id: str) -> Path:
+    def _find(self, library: Library, cover_id: str) -> Path:
+        conn, folders = library.conn, library.folders
         prefix, _, number = cover_id.rpartition("-")
         item_id = parse_id(number, "Cover art")
         if prefix == "":
@@ -138,6 +139,7 @@ class CoverArt:
                        JOIN media_file d ON d.id = a.cover_dir_id
                        WHERE r.id = ? AND d.folder_id IN ({folders}) ORDER BY a.year, a.id LIMIT 1"""
         elif prefix == "pl":
+            library.playlist_row(item_id)  # Refuses the private playlists of other users.
             query = f"""SELECT d.cover, d.folder_id FROM playlist_entry e
                        JOIN media_file m ON m.id = e.media_id AND m.present = 1
                        JOIN media_file d ON d.id = m.parent_id

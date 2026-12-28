@@ -31,7 +31,9 @@ from .scanner import Scanner
 from .transcoder import Transcoder
 
 LOG = logging.getLogger(__name__)
-MAX_FORM_BYTES = 2 * 1024 * 1024
+MAX_FORM_BYTES = 512 * 1024
+MAX_FORM_FIELDS = 25_000  # A playlist sends one for each song.
+FORM_SECONDS = 30
 
 # Only these files are published, never the rest of the deck folder.
 DECK_FILES = {
@@ -160,8 +162,7 @@ class Api:
             "stream": Endpoint(
                 lambda call: media.stream(call.library, call.params, transcoder), one),
             "download": Endpoint(lambda call: media.download(call.library, call.params), one),
-            "getCoverArt": Endpoint(lambda call: covers.respond(
-                call.library.conn, call.library.folders, call.params), one),
+            "getCoverArt": Endpoint(lambda call: covers.respond(call.library, call.params), one),
         }
 
     async def handle(self, request: Request) -> Response:
@@ -242,19 +243,30 @@ async def _form(request: Request) -> list[tuple[str, str]]:
     if kind != "application/x-www-form-urlencoded":
         return []
     body = bytearray()
-    async for chunk in request.stream():
-        body += chunk
-        if len(body) > MAX_FORM_BYTES:
-            raise ApiError(ApiError.GENERIC, "Request too large.")
-    return parse_qsl(body.decode("utf-8", "replace"), keep_blank_values=True)
+    try:
+        async with asyncio.timeout(FORM_SECONDS):
+            async for chunk in request.stream():
+                body += chunk
+                if len(body) > MAX_FORM_BYTES:
+                    raise ApiError(ApiError.GENERIC, "Request too large.")
+        return await run_in_threadpool(parse_qsl, body.decode("utf-8", "replace"),
+                                       keep_blank_values=True, max_num_fields=MAX_FORM_FIELDS)
+    except TimeoutError as error:
+        raise ApiError(ApiError.GENERIC, "The request took too long.") from error
+    except ValueError as error:
+        raise ApiError(ApiError.GENERIC, "Too many parameters.") from error
 
 
 class SafeHeaders:
     """Adds common headers and logs requests without their query string,
     which carries Subsonic credentials."""
 
-    def __init__(self, app):
+    def __init__(self, app, https_only: bool = False):
         self.app = app
+        self.headers = [(b"x-content-type-options", b"nosniff"), (b"referrer-policy", b"no-referrer"),
+                        (b"x-frame-options", b"SAMEORIGIN")]
+        if https_only:
+            self.headers.append((b"strict-transport-security", b"max-age=15552000"))
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -262,8 +274,7 @@ class SafeHeaders:
 
         async def send_with_headers(message):
             if message["type"] == "http.response.start":
-                message["headers"] = [*message["headers"], (b"x-content-type-options", b"nosniff"),
-                                      (b"referrer-policy", b"no-referrer")]
+                message["headers"] = [*message["headers"], *self.headers]
                 LOG.debug("%s %s %s", scope["method"], scope["path"], message["status"])
             await send(message)
 
@@ -338,7 +349,9 @@ def create_app(config: Config, scan_on_start: bool = True) -> Starlette:
     ], middleware=[cors]), *relay.routes(), *admin.routes()]
     if config.serve_deck:
         routes += deck_routes(config)
-    app = Starlette(routes=routes, middleware=[Middleware(SafeHeaders)], lifespan=lifespan)
+    # Only with a public address: browsers apply it to every port of the domain.
+    headers = Middleware(SafeHeaders, https_only=bool(config.public_url))
+    app = Starlette(routes=routes, middleware=[headers], lifespan=lifespan)
     app.state.scanner = scanner
     app.state.database = database
     app.state.transcoder = transcoder

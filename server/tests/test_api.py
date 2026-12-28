@@ -10,7 +10,7 @@ from neondeck_server import manage
 from neondeck_server.config import Config, ConfigError, load_config
 
 
-def token(password="secreto", salt="abc"):
+def token(password="secreto-largo", salt="abc"):
     return {"u": "leo", "s": salt, "t": hashlib.md5((password + salt).encode()).hexdigest(),
             "v": "1.16.0", "c": "test", "f": "json"}
 
@@ -37,7 +37,7 @@ def test_authentication(api):
     assert get({**token(), "u": "otro"}) == 40
     # An unknown user must not be accepted with the token of an empty password.
     assert get({**token(""), "u": "otro"}) == 40
-    assert get({**LOGIN, "f": "json", "p": "enc:" + "secreto".encode().hex()}) is None
+    assert get({**LOGIN, "f": "json", "p": "enc:" + "secreto-largo".encode().hex()}) is None
     assert get({**LOGIN, "f": "json", "p": "ñ"}) == 40
     assert get({"f": "json"}) == 10
     assert get({**token(), "v": "0.9"}) == 20
@@ -124,7 +124,7 @@ def test_covers(api, music):
 def test_playlists_and_radio(api, library, music):
     file = music / "lista.m3u"
     file.write_text("suelta.wav\nThe Ñandú/Canción/b.wav\nsuelta.wav\n", encoding="utf-8")
-    manage.add_user(library, "ana", "x")
+    manage.add_user(library, "ana", "x" * 10)
     manage.import_m3u(library, str(file), "leo", "Mía")
     manage.import_m3u(library, str(file), "ana", "Privada")
     manage.import_m3u(library, str(file), "ana", "Pública", public=True)

@@ -21,7 +21,7 @@ def test_backup_and_restore(library, config, tmp_path):
     assert names(saved) == ["leo"] and os.listdir(folder) == [saved.name]
     if os.name == "posix":
         assert saved.stat().st_mode & 0o077 == 0
-    manage.add_user(library, "ana", "x")
+    manage.add_user(library, "ana", "x" * 10)
 
     with pytest.raises(manage.ManageError, match="Stop the server"):
         backup.restore(config.db_path, saved, folder)

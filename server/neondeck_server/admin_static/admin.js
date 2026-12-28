@@ -103,7 +103,7 @@ function table(headings, rows, empty) {
 }
 
 function newPassword(label) {
-    return field(label, { type: "password", name: "password", required: true, autocomplete: "new-password" });
+    return field(`${label} (10 characters or more)`, { type: "password", name: "password", required: true, minLength: 10, autocomplete: "new-password" });
 }
 
 // Sign in
@@ -276,7 +276,8 @@ async function usersTab() {
             const save = (body, done) => change("PATCH", `users/${user.id}`, body, done)
                 .then((ok) => ok || show("users"));
             return el("tr", { className: user.enabled ? "" : "off" },
-                el("td", {}, user.name),
+                el("td", {}, user.name, user.short_password
+                    ? el("p", { className: "bad" }, "Short password: change it") : ""),
                 el("td", {}, el("input", { type: "checkbox", checked: user.enabled,
                     "aria-label": `${user.name} can sign in`,
                     onchange: (event) => save({ enabled: event.target.checked }, "User saved.") })),

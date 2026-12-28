@@ -110,7 +110,7 @@ EXPECTED = [("leo", "Mía", 0, "Tres|Dos|Suelta & <rara>|Suelta & <rara>"),
 
 
 def test_import_and_repeat(library, other):
-    manage.add_user(library, "ana", "x")
+    manage.add_user(library, "ana", "x" * 10)
     plan = migrate(library, source(other), "leo", dry_run=True)
     assert contents(library) == []
     text = report(plan, True)

@@ -22,11 +22,11 @@ def songs(api):
 @pytest.fixture
 def ana(api, library):
     """Another user, called like the api fixture."""
-    manage.add_user(library, "ana", "x")
+    manage.add_user(library, "ana", "x" * 10)
 
     def call(name, /, **params):
         return api.http.get("/rest/" + name, params={
-            **LOGIN, "u": "ana", "p": "x", "f": "json", **params}).json()["subsonic-response"]
+            **LOGIN, "u": "ana", "p": "x" * 10, "f": "json", **params}).json()["subsonic-response"]
     return call
 
 
@@ -245,8 +245,8 @@ def test_user_and_download(api, ana, music):
 
 
 def test_encoded_passwords(api, library):
-    manage.add_user(library, "eva", "ñu")
-    for encoded, status in (("c3b175", "ok"), ("F175", "ok"), ("zz", "failed"), ("75", "failed")):
+    manage.add_user(library, "eva", "ñu" * 5)
+    for encoded, status in (("c3b175" * 5, "ok"), ("F175" * 5, "ok"), ("zz", "failed"), ("75", "failed")):
         text = api.http.get("/rest/ping", params={**LOGIN, "u": "eva", "p": "enc:" + encoded}).text
         assert f'status="{status}"' in text
 

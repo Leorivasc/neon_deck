@@ -38,8 +38,8 @@ class RadioRelay:
         self._secret = bytes.fromhex(secret)
 
     def routes(self) -> list[Route]:
-        return [Route("/radio/{station:int}/live", self.live),
-                Route("/radio/{station:int}/status-json.xsl", self.status)]
+        return [Route("/radio/{station}/live", self.live),
+                Route("/radio/{station}/status-json.xsl", self.status)]
 
     def url(self, base: str, station_id: int, user) -> str:
         """Media players cannot send a login, so the address carries a signature."""
@@ -65,9 +65,10 @@ class RadioRelay:
                 "SELECT * FROM radio WHERE id = ? AND relayed = 1", (station_id,)).fetchone()
 
     async def _authorized(self, request: Request):
-        station_id = request.path_params["station"]
-        if station_id >= 2**63:
+        number = request.path_params["station"]
+        if not (number.isascii() and number.isdecimal() and len(number) <= 18):
             return None
+        station_id = int(number)
         return await run_in_threadpool(
             self._station, station_id, request.query_params.get("user", ""),
             request.query_params.get("sig", ""))

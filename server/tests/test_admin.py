@@ -52,7 +52,7 @@ def panel(http):
     return AdminClient(http).login()
 
 
-def music_api(http, name, user="leo", password="secreto", **params):
+def music_api(http, name, user="leo", password="secreto-largo", **params):
     query = {**LOGIN, "u": user, "p": password, "f": "json", **params}
     return http.get(f"/rest/{name}", params=query).json()["subsonic-response"]
 
@@ -61,7 +61,7 @@ def test_login_and_session(http):
     panel = AdminClient(http)
     assert panel("GET", "session") == {"configured": True, "csrf": None}
     panel("GET", "status", 401)
-    panel("POST", "login", 401, password="secreto")  # A music password.
+    panel("POST", "login", 401, password="secreto-largo")  # A music password.
     panel("POST", "login", 400)
     panel.login()
     cookie = http.cookies.jar._cookies["localhost.local"]["/admin"]["neondeck_admin"]
@@ -165,16 +165,16 @@ def test_page_headers(http):
 
 
 def test_user_management(panel, http):
-    panel("POST", "users", name="ana", password="uno")
-    panel("POST", "users", 400, name="ANA", password="uno")
+    panel("POST", "users", name="ana", password="contraseña uno")
+    panel("POST", "users", 400, name="ANA", password="contraseña uno")
     ana = next(u for u in panel("GET", "users")["users"] if u["name"] == "ana")
     assert "password" not in ana
     path = f"users/{ana['id']}"
-    assert music_api(http, "ping", "ana", "uno")["status"] == "ok"
-    panel("PATCH", path, password="dos")
-    assert music_api(http, "ping", "ana", "uno")["status"] == "failed"
+    assert music_api(http, "ping", "ana", "contraseña uno")["status"] == "ok"
+    panel("PATCH", path, password="contraseña dos")
+    assert music_api(http, "ping", "ana", "contraseña uno")["status"] == "failed"
     panel("PATCH", path, enabled=False)
-    assert music_api(http, "ping", "ana", "dos")["error"]["code"] == 40
+    assert music_api(http, "ping", "ana", "contraseña dos")["error"]["code"] == 40
     panel("PATCH", path, 400, enabled="no")
     panel("PATCH", path, 400, folders=[99])
     panel("DELETE", path)
@@ -194,16 +194,16 @@ def test_folder_permissions_apply_everywhere(panel, http, library, music, tmp_pa
     with library.connect() as conn:
         song = conn.execute("SELECT * FROM media_file WHERE title = 'Secreta'").fetchone()
         artist = conn.execute("SELECT id FROM artist WHERE name = 'Grupo'").fetchone()[0]
-    manage.add_user(library, "ana", "x")
+    manage.add_user(library, "ana", "x" * 10)
     ana = next(u for u in panel("GET", "users")["users"] if u["name"] == "ana")
 
     def visible():
         def ask(name, **params):
-            return music_api(http, name, "ana", "x", **params)
+            return music_api(http, name, "ana", "x" * 10, **params)
         covers = [song["parent_id"], song["id"], f"al-{song['album_id']}", f"ar-{artist}"]
-        images = [http.get("/rest/getCoverArt", params={**LOGIN, "u": "ana", "p": "x", "id": i})
+        images = [http.get("/rest/getCoverArt", params={**LOGIN, "u": "ana", "p": "x" * 10, "id": i})
                   .headers["content-type"] == "image/jpeg" for i in covers]
-        stream = http.get("/rest/stream", params={**LOGIN, "u": "ana", "p": "x", "id": song["id"]})
+        stream = http.get("/rest/stream", params={**LOGIN, "u": "ana", "p": "x" * 10, "id": song["id"]})
         return {
             "folder" : len(ask("getMusicFolders")["musicFolders"]["musicFolder"]) == 2,
             "index": "Grupo" in str(ask("getIndexes")),

@@ -1,6 +1,9 @@
 """Works out who is really calling when a local HTTPS proxy is in front."""
 
 import ipaddress
+import socket
+import sys
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from starlette.requests import Request
@@ -42,7 +45,13 @@ def admin_refusal(request: Request, info: ClientInfo, config: Config) -> str | N
     if info.address is None or not any(
         info.address.version == net.version and info.address in net for net in networks
     ):
-        return "The admin page is available only from the local network."
+        return ("The admin page is available only from the local network. "
+                f"Your address is seen as {info.address or 'unknown'}.")
+    if str(info.address) in router_addresses() and not any(
+            net.num_addresses == 1 and info.address in net for net in networks):
+        # Some routers replace the address of internet visitors with their own.
+        return ("The admin page is not available through the router, because visitors from the "
+                "internet can look the same. Point the domain to the server's local address.")
     if info.direct and not config.tls_cert:
         # Without a forwarding header, a visitor coming through a badly
         # configured proxy would look like somebody sitting at this computer.
@@ -51,6 +60,16 @@ def admin_refusal(request: Request, info: ClientInfo, config: Config) -> str | N
         if not is_loopback(urlsplit(f"//{request.headers.get('host', '')}").hostname or ""):
             return "The proxy is not sending X-Forwarded-For."
     return None
+
+
+def router_addresses(table: Path = Path("/proc/net/route")) -> set[str]:
+    """The default gateways. Only Linux offers this list."""
+    try:
+        rows = [line.split() for line in table.read_text().splitlines()[1:]]
+        return {socket.inet_ntoa(int(row[2], 16).to_bytes(4, sys.byteorder))
+                for row in rows if row[1] == "00000000" and row[2] != "00000000"}
+    except (OSError, ValueError, IndexError):
+        return set()
 
 
 def base_url(request: Request, info: ClientInfo, config: Config) -> str:

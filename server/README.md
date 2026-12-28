@@ -76,7 +76,7 @@ User passwords must be recoverable because of how Subsonic tokens work, so they 
 | Radio | Add, edit, or delete stations, and choose direct or relayed playback |
 | Server | Certificate expiry, audio conversion status, and admin password |
 
-- `/admin` answers only to the local network. Set `admin_networks` to change the allowed ranges.
+- `/admin` answers only to the local network. Set `admin_networks` to change the allowed ranges, or to allow only some computers.
 - A relayed station plays through this server, so an HTTP station works on an HTTPS page with effects and visualizers. It uses the server's bandwidth for each listener. The URL must be the audio stream itself, not a `.pls` or `.m3u` file.
 - If you forget the admin password, run `admin set-password` again. It also closes the open admin sessions.
 
@@ -140,12 +140,17 @@ After that, open `/admin` through the public address, from the local network. `h
 
 - **The proxy must overwrite `X-Forwarded-For` or append the visitor's address to it.** The server uses it to limit logins and to keep `/admin` local. If the proxy leaves the header out, `/admin` is refused. If it passes on what the visitor sent, the visitor could pretend to be local.
 - The proxy must run on the same machine; forwarding headers from other addresses are ignored.
-- If `/admin` is refused at home, the router may be making local visits look external. Point the domain to the server's internal address in your local DNS.
+- If `/admin` is refused at home, the router may be making local visits look external, or as coming from the router itself. On Linux, visits with the router's address are refused, because internet visitors can look the same. Point the domain to the server's internal address in your local DNS.
+- **Before relying on it, open `/admin` from a phone without Wi-Fi: it must be refused.**
+- The server can also use `tls_cert` and `tls_key` without a proxy, which is enough for a local network. Prefer the proxy on the internet.
+- With `public_url`, browsers are told to use only HTTPS for that domain, on any port.
 - Keep the key outside this repository, readable only by the proxy account. Restart or reload the proxy after replacing a certificate.
 - Do not log query strings in the proxy, because Subsonic credentials travel in them.
 - To convert a PFX file: `openssl pkcs12 -in cert.pfx -nokeys -out fullchain.pem` and `openssl pkcs12 -in cert.pfx -nocerts -nodes -out private.key`.
 
-Failed logins are limited in 10-minute windows: 10 for each user and address, 50 for each address, and 5 for the admin page.
+Failed logins are limited in 10-minute windows: 10 for each user and address, 50 for each address, and 5 for the admin page. Each one is logged with its address. Passwords need at least 10 characters; the server warns about older ones that are shorter.
+
+A connection has 15 seconds to send a request. Each address can keep 64 connections open, and the server 1,000 in total. Behind a proxy, only the total applies.
 
 ## Other Subsonic Apps
 

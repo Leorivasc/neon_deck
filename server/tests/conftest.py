@@ -15,7 +15,7 @@ from neondeck_server.db import Database
 from neondeck_server.scanner import Scanner
 
 AIRSONIC = Path(__file__).resolve().parents[3] / "airsonic-advanced"
-LOGIN = {"u": "leo", "p": "secreto", "v": "1.16.0", "c": "test"}
+LOGIN = {"u": "leo", "p": "secreto-largo", "v": "1.16.0", "c": "test"}
 
 
 def image_bytes(color="red", size=(300, 200), kind="JPEG"):
@@ -71,7 +71,7 @@ def database(config):
 
 @pytest.fixture
 def library(database, music):
-    manage.add_user(database, "leo", "secreto")
+    manage.add_user(database, "leo", "secreto-largo")
     manage.add_folder(database, str(music))
     Scanner(database).run()
     return database

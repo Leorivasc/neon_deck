@@ -32,7 +32,6 @@ STATIC = Path(__file__).with_name("admin_static")
 FILES = {"": "index.html", "admin.js": "admin.js", "admin.css": "admin.css"}
 COOKIE = "neondeck_admin"
 SESSION_SECONDS = 12 * 3600
-MIN_PASSWORD = 10
 MAX_BODY = 64 * 1024
 MAX_PROBLEMS = 200
 MAX_REVIEW = 500
@@ -52,8 +51,7 @@ class AdminError(Exception):
 
 
 def set_admin_password(database: Database, password: str) -> None:
-    if len(password) < MIN_PASSWORD:
-        raise manage.ManageError(f"The admin password needs at least {MIN_PASSWORD} characters")
+    manage.check_password(password)
     salt = secrets.token_bytes(16)
     with database.write() as conn:
         set_setting(conn, "admin_password", f"{salt.hex()}:{_scrypt(password, salt).hex()}")
@@ -333,12 +331,13 @@ class Admin:
             for row in conn.execute("SELECT * FROM user_folder ORDER BY folder_id"):
                 access.setdefault(row["user_id"], []).append(row["folder_id"])
             rows = conn.execute(
-                """SELECT u.id, u.name, u.enabled, u.all_folders, count(l.id) AS playlists
+                """SELECT u.id, u.name, u.password, u.enabled, u.all_folders, count(l.id) AS playlists
                    FROM user u LEFT JOIN playlist l ON l.user_id = u.id
                    GROUP BY u.id ORDER BY u.name""")
             return {"users": [{
                 "id": row["id"], "name": row["name"], "enabled": bool(row["enabled"]),
                 "all_folders": bool(row["all_folders"]), "folders": access.get(row["id"], []),
+                "short_password": len(row["password"]) < manage.MIN_PASSWORD,
                 "playlists": row["playlists"]} for row in rows]}
 
     def _add_user(self, body: dict) -> dict:
@@ -349,8 +348,8 @@ class Admin:
         with self.database.write() as conn:
             row = _row(conn, "user", item)
             password = _text(body, "password", row["password"])
-            if not password:
-                raise AdminError(400, "The password cannot be empty")
+            if "password" in body:
+                manage.check_password(password)
             conn.execute(
                 "UPDATE user SET password = ?, enabled = ?, all_folders = ? WHERE id = ?",
                 (password, _flag(body, "enabled", row["enabled"]),

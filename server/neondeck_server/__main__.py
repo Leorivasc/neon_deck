@@ -104,6 +104,7 @@ def serve(config: Config, scan: bool) -> None:
     import uvicorn
 
     from .app import create_app
+    from .protocol import LimitedProtocol
 
     config.validate()
     app = create_app(config, scan)
@@ -112,6 +113,10 @@ def serve(config: Config, scan: bool) -> None:
             print("There are no users yet. Add one with: user add NAME")
         if not conn.execute("SELECT 1 FROM music_folder").fetchone():
             print("There are no music folders yet. Add one with: folder add PATH")
+        weak = [row["name"] for row in conn.execute("SELECT * FROM user WHERE enabled = 1")
+                if len(row["password"]) < manage.MIN_PASSWORD]
+        if weak:
+            print(f"These users have a short password. Change it: {', '.join(weak)}")
         if not get_setting(conn, "admin_password"):
             print("The admin page has no password yet. Set it with: admin set-password")
     scheme = "https" if config.tls_cert else "http"
@@ -119,7 +124,7 @@ def serve(config: Config, scan: bool) -> None:
     print(f"Neon Deck server: {scheme}://{host}:{config.port}/", flush=True)
     # The access log is off because it would record credentials in the query.
     uvicorn.run(app, host=config.host, port=config.port, access_log=False, log_config=None,
-                proxy_headers=False,
+                proxy_headers=False, server_header=False, http=LimitedProtocol,
                 ssl_certfile=config.tls_cert, ssl_keyfile=config.tls_key,
                 timeout_graceful_shutdown=5)
 

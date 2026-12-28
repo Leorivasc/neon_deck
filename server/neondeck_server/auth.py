@@ -2,10 +2,12 @@
 
 import hashlib
 import hmac
+import logging
 
 from .limiter import LoginLimiter
 from .response import ApiError
 
+LOG = logging.getLogger(__name__)
 API_MAJOR = 1
 
 
@@ -36,6 +38,8 @@ def authenticate(conn, params: dict, limiter: LoginLimiter, client: str):
         valid = hmac.compare_digest(_encode(stored), _encode(_decode_password(password)))
     if not (user and valid):
         limiter.failed(keys)
+        # An unknown name is not written: people sometimes type the password there.
+        LOG.warning("Failed login from %s, user %s", client, user["name"] if user else "unknown")
         raise ApiError(ApiError.WRONG_CREDENTIALS, "Wrong username or password.")
     return user
 

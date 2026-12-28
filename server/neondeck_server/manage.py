@@ -9,14 +9,23 @@ from urllib.parse import urlsplit
 from .db import Database
 
 
+MIN_PASSWORD = 10
+
+
 class ManageError(Exception):
     pass
 
 
+def check_password(password: str) -> None:
+    if len(password) < MIN_PASSWORD:
+        raise ManageError(f"The password needs at least {MIN_PASSWORD} characters")
+
+
 def add_user(database: Database, name: str, password: str) -> None:
     name = name.strip()
-    if not name or not password:
-        raise ManageError("The user name and password cannot be empty")
+    if not name:
+        raise ManageError("The user name cannot be empty")
+    check_password(password)
     try:
         with database.write() as conn:
             conn.execute("INSERT INTO user (name, password) VALUES (?, ?)", (name, password))
@@ -25,8 +34,7 @@ def add_user(database: Database, name: str, password: str) -> None:
 
 
 def set_password(database: Database, name: str, password: str) -> None:
-    if not password:
-        raise ManageError("The password cannot be empty")
+    check_password(password)
     with database.write() as conn:
         if not conn.execute(
                 "UPDATE user SET password = ? WHERE name = ?", (password, name)).rowcount:

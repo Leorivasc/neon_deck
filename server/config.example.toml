@@ -19,7 +19,8 @@ serve_deck = true
 # Address that people use, when an HTTPS proxy is in front of the server.
 # public_url = "https://music.example.com"
 
-# Networks that can open /admin. Default: this computer and private networks.
+# Networks that can open /admin. Default: this computer and private networks, but not
+# the router. To allow a single computer, write its address, such as "192.168.1.20/32".
 # admin_networks = ["127.0.0.0/8", "::1/128", "192.168.1.0/24"]
 
 # Converts WMA, APE, and other formats that browsers cannot play. By default it

@@ -211,4 +211,4 @@ And because the old Subsonic interface, as great as it is, needs an upgrade. Eve
 
 ## License
 
-Not decided yet.
+Subsonic Neon Deck is free software under the [GNU General Public License, version 3](LICENSE). The bundled p5.js and p5.sound libraries keep their own licenses.

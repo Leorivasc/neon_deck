@@ -1,6 +1,6 @@
 # Library Engine Proposal
 
-Status: **all five phases implemented** in [server/](../server/README.md); the Linux installer and third-party phone apps have not been tested on real systems. The rest of this document is the design that was followed.
+Status: **all five phases implemented** in [server/](../server/README.md) and in use on openSUSE 16, with the DSub phone app. The rest of this document is the design that was followed.
 
 Measured on a Windows development PC with a generated library of 50,000 small MP3 files: 22 seconds for the first scan and 0.8 seconds for a scan without changes. Real files and network disks will be slower.
 

@@ -53,7 +53,7 @@ FX, balance, and visualizers need the station to send CORS headers. Without them
 
 ## Optional Library Server
 
-Neonsonic connects to Subsonic, Airsonic, and other compatible servers. If you do not have one, the optional server in [server/](server/README.md) indexes your music folders, serves the deck from the same address, and has a web admin page. It needs Python; the deck itself does not.
+Neonsonic connects to Subsonic, Airsonic, and other compatible servers. If you do not have one, the optional server in [server/](server/README.md) indexes your music folders, serves the deck from the same address, and has a web admin page. It needs Python; the deck itself does not. To replace a Subsonic server with it, follow [Moving from Subsonic to Neonsonic](doc/migration.md).
 
 ## First Run
 

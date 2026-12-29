@@ -5,6 +5,8 @@ This directory documents the browser player architecture, runtime flow, and the 
 ## Contents
 
 - [Architecture](architecture.md): component responsibilities, data flow, layout tools, and inner workings.
+- [Moving from Subsonic](migration.md): how to replace a Subsonic server with the Neonsonic server, step by step.
+- [Library Engine](db_engine.md): design of the optional server.
 - [Project Memory](project-memory.md): current decisions, parked features, security notes, and follow-up context for future sessions.
 
 ## Project Summary

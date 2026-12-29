@@ -82,6 +82,8 @@ User passwords must be recoverable because of how Subsonic tokens work, so they 
 
 ## Move from Another Server
 
+To replace a Subsonic server completely, follow the step-by-step guide in [migration.md](../doc/migration.md). This section describes only the import.
+
 `import` copies playlists, favorites, and radio stations from Subsonic, Airsonic, or another compatible server. It only reads from that server, and does not copy music files, users, or ratings. Add the music folders here and scan them first.
 
 ```text
@@ -142,7 +144,7 @@ After that, open `/admin` through the public address, from the local network. `h
 - The proxy must run on the same machine; forwarding headers from other addresses are ignored.
 - If `/admin` is refused at home, the router may be making local visits look external, or as coming from the router itself. On Linux, visits with the router's address are refused, because internet visitors can look the same. Point the domain to the server's internal address in your local DNS.
 - **Before relying on it, open `/admin` from a phone without Wi-Fi: it must be refused.**
-- The server can also use `tls_cert` and `tls_key` without a proxy, which is enough for a local network. Prefer the proxy on the internet.
+- The server can also use `tls_cert` and `tls_key` without a proxy, on a port from 1024 up. See [Direct HTTPS](../doc/migration.md#option-a-direct-https). Prefer the proxy for port 443 or for a certificate that renews automatically.
 - With `public_url`, browsers are told to use only HTTPS for that domain, on any port.
 - Keep the key outside this repository, readable only by the proxy account. Restart or reload the proxy after replacing a certificate.
 - Do not log query strings in the proxy, because Subsonic credentials travel in them.

@@ -8,11 +8,11 @@ from mutagen.wave import WAVE
 from PIL import Image
 from starlette.testclient import TestClient
 
-from neondeck_server import manage
-from neondeck_server.app import create_app
-from neondeck_server.config import Config
-from neondeck_server.db import Database
-from neondeck_server.scanner import Scanner
+from neonsonic import manage
+from neonsonic.app import create_app
+from neonsonic.config import Config
+from neonsonic.db import Database
+from neonsonic.scanner import Scanner
 
 AIRSONIC = Path(__file__).resolve().parents[3] / "airsonic-advanced"
 LOGIN = {"u": "leo", "p": "secreto-largo", "v": "1.16.0", "c": "test"}

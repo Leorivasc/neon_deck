@@ -14,7 +14,7 @@ from urllib import error, parse, request
 from .db import Database
 from .manage import ManageError, check_radio
 
-CLIENT = "NeonDeckImport"
+CLIENT = "NeonsonicImport"
 DURATION_TOLERANCE = 3  # Seconds: servers round and estimate differently.
 
 

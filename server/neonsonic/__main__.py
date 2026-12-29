@@ -1,4 +1,4 @@
-"""Command line: neondeck-server, or python -m neondeck_server."""
+"""Command line: neonsonic, or python -m neonsonic."""
 
 import argparse
 import getpass
@@ -22,8 +22,8 @@ LISTS = {
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="neondeck-server", description=__import__(
-        "neondeck_server").__doc__)
+    parser = argparse.ArgumentParser(prog="neonsonic", description=__import__(
+        "neonsonic").__doc__)
     parser.add_argument("--config", help="TOML configuration file")
     parser.add_argument("--verbose", action="store_true", help="log every request")
     parser.add_argument("--version", action="version", version=__version__)
@@ -121,7 +121,7 @@ def serve(config: Config, scan: bool) -> None:
             print("The admin page has no password yet. Set it with: admin set-password")
     scheme = "https" if config.tls_cert else "http"
     host = f"[{config.host}]" if ":" in config.host else config.host
-    print(f"Neon Deck server: {scheme}://{host}:{config.port}/", flush=True)
+    print(f"Neonsonic server: {scheme}://{host}:{config.port}/", flush=True)
     # The access log is off because it would record credentials in the query.
     uvicorn.run(app, host=config.host, port=config.port, access_log=False, log_config=None,
                 proxy_headers=False, server_header=False, http=LimitedProtocol,
@@ -181,7 +181,7 @@ def main() -> int:
     args = build_parser().parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     if args.verbose:
-        logging.getLogger("neondeck_server").setLevel(logging.DEBUG)
+        logging.getLogger("neonsonic").setLevel(logging.DEBUG)
     try:
         config = load_config(args.config)
         if args.command == "serve":

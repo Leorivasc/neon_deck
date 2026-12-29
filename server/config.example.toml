@@ -7,14 +7,14 @@ port = 4040
 # Database and cover cache. Default: a per-user application data folder.
 # data_dir = "data"
 
-# Serve the Neon Deck web app from the same address.
+# Serve the web player from the same address.
 serve_deck = true
 # deck_dir = ".."
 
 # HTTPS without a proxy: PEM certificate (with its chain) and private key.
 # Any address other than localhost requires them.
-# tls_cert = "/etc/neondeck/fullchain.pem"
-# tls_key = "/etc/neondeck/private.key"
+# tls_cert = "/etc/neonsonic/fullchain.pem"
+# tls_key = "/etc/neonsonic/private.key"
 
 # Address that people use, when an HTTPS proxy is in front of the server.
 # public_url = "https://music.example.com"

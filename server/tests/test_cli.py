@@ -5,7 +5,7 @@ from pathlib import Path
 
 def run(config, *args, stdin=b""):
     return subprocess.run(
-        [sys.executable, "-m", "neondeck_server", "--config", str(config), *args],
+        [sys.executable, "-m", "neonsonic", "--config", str(config), *args],
         input=stdin, capture_output=True, cwd=Path(__file__).resolve().parents[1], timeout=30)
 
 

@@ -65,7 +65,7 @@ class Config:
         if not 32 <= self.transcode_bit_rate <= 320:
             raise ConfigError("transcode_bit_rate must be between 32 and 320")
         if self.serve_deck and not (self.deck_dir and (self.deck_dir / "index.html").is_file()):
-            raise ConfigError("Neon Deck was not found. Set deck_dir, or serve_deck = false.")
+            raise ConfigError("The web player was not found. Set deck_dir, or serve_deck = false.")
 
 
 def is_loopback(host: str) -> bool:
@@ -82,7 +82,9 @@ def default_data_dir() -> Path:
         base = os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local"
     else:
         base = os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share"
-    return Path(base) / "neondeck-server"
+    folder, earlier = Path(base) / "neonsonic", Path(base) / "neondeck-server"
+    # The server had another name before; its library stays where it is.
+    return earlier if earlier.is_dir() and not folder.exists() else folder
 
 
 def load_config(path: str | None = None) -> Config:

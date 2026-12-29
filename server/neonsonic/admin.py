@@ -30,7 +30,7 @@ from .transcoder import Transcoder
 LOG = logging.getLogger(__name__)
 STATIC = Path(__file__).with_name("admin_static")
 FILES = {"": "index.html", "admin.js": "admin.js", "admin.css": "admin.css"}
-COOKIE = "neondeck_admin"
+COOKIE = "neonsonic_admin"
 SESSION_SECONDS = 12 * 3600
 MAX_BODY = 64 * 1024
 MAX_PROBLEMS = 200

@@ -3,9 +3,9 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "neondeck-server"
+name = "neonsonic"
 version = "0.1.0"
-description = "Optional Subsonic-compatible audio library server for Neon Deck"
+description = "Optional audio library server of Neonsonic, compatible with the Subsonic API"
 license = "GPL-3.0-only"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
@@ -23,13 +23,13 @@ ffmpeg = ["imageio-ffmpeg>=0.6"]
 test = ["pytest>=8", "httpx2", "xmlschema>=3"]
 
 [project.scripts]
-neondeck-server = "neondeck_server.__main__:main"
+neonsonic = "neonsonic.__main__:main"
 
 [tool.setuptools]
-packages = ["neondeck_server"]
+packages = ["neonsonic"]
 
 [tool.setuptools.package-data]
-neondeck_server = ["admin_static/*"]
+neonsonic = ["admin_static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

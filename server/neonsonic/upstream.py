@@ -108,7 +108,7 @@ async def _request(parts, public_only: bool) -> Upstream:
         if parts.port:
             name += f":{port}"
         # HTTP/1.0 asks the station not to split the audio into chunks.
-        writer.write(f"GET {target} HTTP/1.0\r\nHost: {name}\r\nUser-Agent: NeonDeckServer\r\n"
+        writer.write(f"GET {target} HTTP/1.0\r\nHost: {name}\r\nUser-Agent: Neonsonic\r\n"
                      "Accept: */*\r\nConnection: close\r\n\r\n".encode("ascii"))
         await writer.drain()
         head = (await reader.readuntil(b"\r\n\r\n")).decode("latin-1").split("\r\n")

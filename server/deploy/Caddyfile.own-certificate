@@ -11,6 +11,6 @@
 }
 
 music.example.com {
-	tls /etc/neondeck/fullchain.pem /etc/neondeck/private.key
+	tls /etc/neonsonic/fullchain.pem /etc/neonsonic/private.key
 	reverse_proxy 127.0.0.1:4040
 }

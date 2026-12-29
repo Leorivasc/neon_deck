@@ -11,8 +11,8 @@ import uvicorn
 from conftest import LOGIN
 from starlette.testclient import TestClient
 
-from neondeck_server import client, manage, protocol
-from neondeck_server.app import create_app
+from neonsonic import client, manage, protocol
+from neonsonic.app import create_app
 
 FORM = {"Content-Type": "application/x-www-form-urlencoded"}
 

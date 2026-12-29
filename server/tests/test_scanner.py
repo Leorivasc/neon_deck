@@ -5,10 +5,10 @@ import sqlite3
 import pytest
 from conftest import AIRSONIC, make_song
 
-from neondeck_server import manage, scanner
-from neondeck_server.db import Database, DatabaseError
-from neondeck_server.scanner import ScanError, Scanner, process_lock
-from neondeck_server.tags import Tags, _asf_picture, _year, read_tags
+from neonsonic import manage, scanner
+from neonsonic.db import Database, DatabaseError
+from neonsonic.scanner import ScanError, Scanner, process_lock
+from neonsonic.tags import Tags, _asf_picture, _year, read_tags
 
 
 def rows(database, where="1=1"):

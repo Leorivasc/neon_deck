@@ -1,4 +1,4 @@
-# Subsonic Neon Deck
+# Neonsonic
 
 A browser-based control room for a Subsonic music library.
 
@@ -8,7 +8,9 @@ It is not a streaming service. It is your server, your music, your browser, and 
 
 ## What It Is
 
-Subsonic Neon Deck is a client-side Subsonic player built with p5.js and p5.sound. It connects directly to a Subsonic-compatible server, stores token authentication in browser storage, browses your library, plays streams and internet radio, renders album metadata, applies effects, and gives you live audio controls with waveform, spectrum, VU meter, and vectorscope visualizers.
+Neonsonic Deck, the web player, is a client-side Subsonic player built with p5.js and p5.sound. It connects directly to a Subsonic-compatible server, stores token authentication in browser storage, browses your library, plays streams and internet radio, renders album metadata, applies effects, and gives you live audio controls with waveform, spectrum, VU meter, and vectorscope visualizers.
+
+Its interface is built with **Neon Deck**, our p5.js interface framework: panels, movable layout, themes, and controls. Neon Deck is the framework; Neonsonic is the application, and Neonsonic Deck its web player.
 
 The browser loads p5 and p5.sound directly, then loads the app bundle from `dist/app.bundle.min.js`. The readable bundle is `dist/app.bundle.js`, and both are generated from the app-owned scripts in `lib/`.
 
@@ -51,7 +53,7 @@ FX, balance, and visualizers need the station to send CORS headers. Without them
 
 ## Optional Library Server
 
-Neon Deck connects to Subsonic, Airsonic, and other compatible servers. If you do not have one, the optional server in [server/](server/README.md) indexes your music folders, serves the deck from the same address, and has a web admin page. It needs Python; the deck itself does not.
+Neonsonic connects to Subsonic, Airsonic, and other compatible servers. If you do not have one, the optional server in [server/](server/README.md) indexes your music folders, serves the deck from the same address, and has a web admin page. It needs Python; the deck itself does not.
 
 ## First Run
 
@@ -126,7 +128,7 @@ npm install --prefix dist/.tools terser
 
 ## Installable PWA
 
-Subsonic Neon Deck includes a progressive web app layer. It can still be used as a normal website, but compatible browsers can install it as a standalone app window.
+Neonsonic Deck includes a progressive web app layer. It can still be used as a normal website, but compatible browsers can install it as a standalone app window.
 
 The PWA service worker caches only the local app shell. Subsonic streams, REST responses, cover art, credentials, and other authenticated server data stay network-only.
 
@@ -216,4 +218,4 @@ And because the old Subsonic interface, as great as it is, needs an upgrade. Eve
 
 ## License
 
-Subsonic Neon Deck is free software under the [GNU General Public License, version 3](LICENSE). The bundled p5.js and p5.sound libraries keep their own licenses.
+Neonsonic is free software under the [GNU General Public License, version 3](LICENSE). The bundled p5.js and p5.sound libraries keep their own licenses.

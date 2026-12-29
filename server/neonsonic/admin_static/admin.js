@@ -421,7 +421,7 @@ async function serverTab(view) {
             field("New password (10 characters or more)", { type: "password", name: "password", required: true, minLength: 10, autocomplete: "new-password" }),
             field("Repeat new password", { type: "password", name: "repeat", required: true, autocomplete: "new-password" }),
             el("button", { className: "main" }, "Change password"))),
-        el("p", { className: "hint" }, `Neon Deck Server ${status.version}`)
+        el("p", { className: "hint" }, `Neonsonic Server ${status.version}`)
     ];
 }
 
@@ -465,7 +465,7 @@ api("GET", "session").then((session) => {
     if (!session.configured) {
         main.replaceChildren(el("section", {}, el("h2", {}, "Set the admin password"),
             el("p", {}, "Run this command on the server, then reload the page:"),
-            el("pre", {}, "neondeck-server admin set-password")));
+            el("pre", {}, "neonsonic admin set-password")));
     } else if (session.csrf) {
         csrf = session.csrf;
         tabs.hidden = false;

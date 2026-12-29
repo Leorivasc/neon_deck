@@ -1,0 +1,16 @@
+[Unit]
+Description=Back up the Neonsonic library database
+
+[Service]
+Type=oneshot
+User=neonsonic
+Group=neonsonic
+ExecStart=/opt/neonsonic/venv/bin/neonsonic --config /etc/neonsonic/config.toml backup --keep 14
+StateDirectory=neonsonic
+StateDirectoryMode=0700
+UMask=0077
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateNetwork=true
+NoNewPrivileges=true

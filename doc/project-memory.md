@@ -4,7 +4,8 @@ This file captures the working memory for future sessions. Keep it short, factua
 
 ## Identity
 
-- App name: **Subsonic Neon Deck**.
+- App name: **Neonsonic**, for the web player and the optional server. The web player is shown as **Neonsonic Deck**. In code: `neonsonic`.
+- **Neon Deck** is only the name of the p5.js interface framework (panels, layout, themes, controls), which other projects will use. Do not use it for the application or the server. The repository is still called `neon_deck`, and the framework has not been separated from the application code.
 - Type: browser-only Subsonic-compatible music player.
 - Runtime: static `index.html` app. It loads `lib/p5.js`, `lib/p5.sound.js`, and the app-owned bundle `dist/app.bundle.min.js`. It has an optional PWA layer for installable use.
 - Bundle: `dist/build-bundle.sh` concatenates app-owned scripts in the original classic-script order into `dist/app.bundle.js`, then minifies with `terser` into `dist/app.bundle.min.js`.

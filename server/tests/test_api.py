@@ -6,8 +6,8 @@ import pytest
 from conftest import AIRSONIC, LOGIN
 from PIL import Image
 
-from neondeck_server import manage
-from neondeck_server.config import Config, ConfigError, load_config
+from neonsonic import manage
+from neonsonic.config import Config, ConfigError, load_config
 
 
 def token(password="secreto-largo", salt="abc"):
@@ -60,7 +60,7 @@ def test_view_suffix_post_and_cors(api):
 
 
 def test_indexes(api):
-    # Neon Deck asks for folder 0, which means every folder.
+    # The web player asks for folder 0, which means every folder.
     result = api("getIndexes", musicFolderId=0)["indexes"]
     assert [(i["name"], [a["name"] for a in i["artist"]]) for i in result["index"]] == [
         ("A", ["Árbol"]), ("N", ["The Ñandú"])]

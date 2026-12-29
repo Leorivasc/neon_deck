@@ -3,8 +3,8 @@ import sqlite3
 
 import pytest
 
-from neondeck_server import backup, manage
-from neondeck_server.db import SCHEMA, Database
+from neonsonic import backup, manage
+from neonsonic.db import SCHEMA, Database
 
 
 def names(path):

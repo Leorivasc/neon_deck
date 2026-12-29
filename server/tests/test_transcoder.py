@@ -7,10 +7,10 @@ from conftest import LOGIN, make_song
 from mutagen.mp3 import MP3
 from starlette.testclient import TestClient
 
-from neondeck_server.app import create_app
-from neondeck_server.config import ConfigError
-from neondeck_server.scanner import Scanner
-from neondeck_server.transcoder import Transcoder, find_ffmpeg
+from neonsonic.app import create_app
+from neonsonic.config import ConfigError
+from neonsonic.scanner import Scanner
+from neonsonic.transcoder import Transcoder, find_ffmpeg
 
 FFMPEG = find_ffmpeg(None)
 needs_ffmpeg = pytest.mark.skipif(Transcoder().problem is not None, reason="ffmpeg is missing")

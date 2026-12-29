@@ -1,4 +1,4 @@
-const CACHE_NAME = "subsonic-neon-deck-v12";
+const CACHE_NAME = "neonsonic-v13";
 
 // PWA app shell only. Subsonic streams and authenticated REST responses are
 // intentionally excluded so credentials, audio, and library data stay network
@@ -18,7 +18,7 @@ const APP_SHELL_URLS = [
     "./assets/prev.png",
     "./assets/rewind.png",
     "./assets/stop.png",
-    "./assets/icons/neon-deck.svg",
+    "./assets/icons/neonsonic.svg",
     "./lib/p5.js",
     "./lib/p5.sound.js",
     "./dist/app.bundle.min.js"

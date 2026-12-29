@@ -1,4 +1,4 @@
-"""The calls used by Subsonic apps other than Neon Deck."""
+"""The calls used by Subsonic apps other than the web player."""
 
 from xml.etree import ElementTree
 
@@ -6,9 +6,9 @@ import pytest
 from conftest import AIRSONIC, LOGIN, make_song
 from test_api import flatten, flatten_xml
 
-from neondeck_server import manage
-from neondeck_server.library import search_terms
-from neondeck_server.scanner import Scanner
+from neonsonic import manage
+from neonsonic.library import search_terms
+from neonsonic.scanner import Scanner
 
 
 def names(items, key="name"):

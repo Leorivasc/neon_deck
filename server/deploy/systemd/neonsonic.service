@@ -1,17 +1,17 @@
 [Unit]
-Description=Neon Deck library server
+Description=Neonsonic library server
 Documentation=https://github.com/Leorivasc/neon_deck
 Wants=network-online.target
 # Music on a network or external disk should be mounted first.
 After=network-online.target remote-fs.target
 
 [Service]
-User=neondeck
-Group=neondeck
-ExecStart=/opt/neondeck/venv/bin/neondeck-server --config /etc/neondeck/config.toml serve
+User=neonsonic
+Group=neonsonic
+ExecStart=/opt/neonsonic/venv/bin/neonsonic --config /etc/neonsonic/config.toml serve
 Restart=on-failure
 RestartSec=5
-StateDirectory=neondeck
+StateDirectory=neonsonic
 StateDirectoryMode=0700
 UMask=0077
 

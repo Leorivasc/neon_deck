@@ -1,6 +1,6 @@
 {
-  "name": "Subsonic Neon Deck",
-  "short_name": "Neon Deck",
+  "name": "Neonsonic Deck",
+  "short_name": "Neonsonic",
   "description": "A client-side Subsonic audio deck with live visualizers and telemetry.",
   "start_url": "./index.html",
   "scope": "./",
@@ -10,7 +10,7 @@
   "theme_color": "#00ff58",
   "icons": [
     {
-      "src": "assets/icons/neon-deck.svg",
+      "src": "assets/icons/neonsonic.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"

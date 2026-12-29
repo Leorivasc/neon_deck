@@ -5,12 +5,12 @@ import pytest
 from conftest import LOGIN, make_song
 from starlette.testclient import TestClient
 
-from neondeck_server import admin, db, manage
-from neondeck_server.app import create_app
-from neondeck_server.config import Config
-from neondeck_server.db import Database
-from neondeck_server.limiter import LoginLimiter
-from neondeck_server.scanner import Scanner
+from neonsonic import admin, db, manage
+from neonsonic.app import create_app
+from neonsonic.config import Config
+from neonsonic.db import Database
+from neonsonic.limiter import LoginLimiter
+from neonsonic.scanner import Scanner
 
 PASSWORD = "admin password"
 
@@ -64,7 +64,7 @@ def test_login_and_session(http):
     panel("POST", "login", 401, password="secreto-largo")  # A music password.
     panel("POST", "login", 400)
     panel.login()
-    cookie = http.cookies.jar._cookies["localhost.local"]["/admin"]["neondeck_admin"]
+    cookie = http.cookies.jar._cookies["localhost.local"]["/admin"]["neonsonic_admin"]
     assert cookie.has_nonstandard_attr("HttpOnly")
     assert panel("GET", "session")["csrf"] == panel.csrf
     token, panel.csrf = panel.csrf, "x"

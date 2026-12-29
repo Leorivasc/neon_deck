@@ -6,9 +6,9 @@ Measured on a Windows development PC with a generated library of 50,000 small MP
 
 ## Goal
 
-Neon Deck is a browser app, so it cannot read a music folder or maintain a library database by itself. Today it depends on a Subsonic or Airsonic server.
+The web player is a browser app, so it cannot read a music folder or maintain a library database by itself. Today it depends on a Subsonic or Airsonic server.
 
-This proposal adds a small, optional, audio-only server that indexes the music and answers with the Subsonic REST API. Neon Deck needs only small changes, and other Subsonic apps can connect too.
+This proposal adds a small, optional, audio-only server that indexes the music and answers with the Subsonic REST API. The web player needs only small changes, and other Subsonic apps can connect too.
 
 Compatibility is at the API level. The internal HSQLDB schema of Subsonic/Airsonic is not reproduced.
 
@@ -16,8 +16,8 @@ Compatibility is at the API level. The internal HSQLDB schema of Subsonic/Airson
 
 | Topic | Choice |
 | --- | --- |
-| Engine | Optional; Neon Deck keeps working with Subsonic, Airsonic, and other compatible servers |
-| Clients | Neon Deck and third-party Subsonic apps (JSON and XML) |
+| Engine | Optional; the web player keeps working with Subsonic, Airsonic, and other compatible servers |
+| Clients | The web player and third-party Subsonic apps (JSON and XML) |
 | Platforms | Linux/NAS and Windows |
 | Migration | Playlists and radio stations from the current server |
 | Media | Audio only; video is out of scope for the first stage |
@@ -36,7 +36,7 @@ Compatibility is at the API level. The internal HSQLDB schema of Subsonic/Airson
 
 The project is viable with moderate effort. Airsonic Advanced has about 53,700 lines of Java in its main module, but much of it covers features this engine does not need: web interface, video, podcasts, Sonos, DLNA, and a much broader administration area.
 
-At runtime Neon Deck uses only 9 endpoints:
+At runtime the web player uses only 9 endpoints:
 
 - `ping`
 - `getIndexes`
@@ -62,7 +62,7 @@ Most of the time goes into reading the disk and sending files, so C would not br
 
 ### Alternative Without Development
 
-Navidrome and gonic are existing Subsonic-compatible servers. Building our own is justified by full control and tighter Neon Deck integration, not by a missing option.
+Navidrome and gonic are existing Subsonic-compatible servers. Building our own is justified by full control and tighter integration with the web player, not by a missing option.
 
 ### Effort
 
@@ -72,7 +72,7 @@ About 2,700 to 3,400 lines of code, including the admin interface, plus 1,300 li
 
 Everything lives in a new `server/` folder in this repository. Dependencies: Starlette, Uvicorn, Mutagen, and Pillow. `ffmpeg` is optional.
 
-| File in `server/neondeck_server/` | Responsibility |
+| File in `server/neonsonic/` | Responsibility |
 | --- | --- |
 | `config.py`, `__main__.py` | TOML configuration and the `serve`, `scan`, `user add`, `admin set-password`, `backup`, `restore`, and `import` commands |
 | `db.py` | SQLite schema (WAL), schema versions, accent-insensitive FTS5 search |
@@ -124,8 +124,8 @@ The engine may be shared, so nothing in it can assume one person's setup:
 
 - Serve both `/rest/X` and `/rest/X.view`, through GET and POST. Announce API version 1.16.1.
 - Return errors with HTTP 200 and Subsonic codes (10, 20, 30, 40, 50, 70). IDs are strings, and JSON lists are always arrays.
-- Provide two library views: by folder (`getIndexes`, `getMusicDirectory`), used by the Neon Deck browser, and by tag (`getArtists`, `getAlbum`).
-- `getIndexes` with an unknown `musicFolderId` returns every folder. Neon Deck sends `0` and relies on this.
+- Provide two library views: by folder (`getIndexes`, `getMusicDirectory`), used by the web player's browser, and by tag (`getArtists`, `getAlbum`).
+- `getIndexes` with an unknown `musicFolderId` returns every folder. The web player sends `0` and relies on this.
 - An album is identified by its name plus album artist, or artist when the album artist is missing.
 - Songs sort by disc, track, and path. A–Z indexes ignore articles such as "The", "El", "La", and "Los".
 - Cover art comes from the folder image first, then the embedded image. Album, artist, and playlist covers use the `al-`, `ar-`, and `pl-` ID prefixes.
@@ -228,7 +228,7 @@ A page served over HTTPS may be unable to play HTTP stations. Each station there
 
 ## Phases
 
-1. **Neon Deck working:** configuration, database, scanner, authentication, JSON/XML, and the 9 runtime endpoints, plus `getMusicFolders`, `startScan`, and `getScanStatus`. The server also delivers the web app, which avoids CORS problems for the library API. It publishes only `index.html`, `manifest.webmanifest`, `sw.js`, `assets/`, `lib/`, and the `dist/` bundles.
+1. **Web player working:** configuration, database, scanner, authentication, JSON/XML, and the 9 runtime endpoints, plus `getMusicFolders`, `startScan`, and `getScanStatus`. The server also delivers the web app, which avoids CORS problems for the library API. It publishes only `index.html`, `manifest.webmanifest`, `sw.js`, `assets/`, `lib/`, and the `dist/` bundles.
 2. **HTTPS and administration:** proxy configuration, admin login, users, music folders, scanning, radio stations, and the per-station relay. Until this phase, setup is done from the command line, and the server must not be exposed to the internet.
 3. **Migration:** `import --url … --user …` calls `ping`, adopts the API version the server announces, and copies playlists, favorites, and radio stations. Songs are matched by relative path, then by artist, album, title, and duration. Unmatched songs are listed, and `--dry-run` is supported. The first migration is from Subsonic 6.1.6.
 4. **Subsonic apps:**
@@ -240,7 +240,7 @@ A page served over HTTPS may be unable to play HTTP stations. Each station there
 
 Out of scope: video, podcasts, share links, jukebox, chat, DLNA, and Sonos.
 
-### Neon Deck Changes
+### Web Player Changes
 
 - `showSubsonicConfigForm()` in `lib/sketch.js`: prefill the server URL when `/rest/ping` answers on the same origin, keeping it editable.
 - `sw.js`: bump `CACHE_NAME` and exclude `/admin`. It already keeps `/rest/` out of the cache.
@@ -250,7 +250,7 @@ Out of scope: video, podcasts, share links, jukebox, chat, DLNA, and Sonos.
 
 ## Findings
 
-- **API versions:** the reviewed source trees announce API 1.13.0 (Subsonic) and 1.15.0 (Airsonic Advanced). Both reject clients with a higher minor version, and Neon Deck always sent 1.16.0 before phase 1. A server that worked with the deck then must be a different version, which is why the importer negotiates it.
+- **API versions:** the reviewed source trees announce API 1.13.0 (Subsonic) and 1.15.0 (Airsonic Advanced). Both reject clients with a higher minor version, and the web player always sent 1.16.0 before phase 1. A server that worked with the deck then must be a different version, which is why the importer negotiates it.
 - **Fixed bug:** clicking a song at the library root did not add it to the queue, so the player rejected it. `FileBrowser.playFromItem()` now handles root and folder songs in the same way.
 
 ## Verification Plan
@@ -258,7 +258,7 @@ Out of scope: video, podcasts, share links, jukebox, chat, DLNA, and Sonos.
 1. **Automated tests** with `pytest`, using the sample music in Airsonic Advanced (`airsonic-main/src/test/resources/MEDIAS`) from a sibling checkout, skipped when absent. Cover tags, sorting, accents, unchanged rescans, deleted files, unmounted roots, authentication, `Range`, and malicious paths.
 2. **API contract:** validate XML responses against `subsonic-rest-api.xsd` from Airsonic Advanced and check that JSON carries the same data.
 3. **Administration and HTTPS:** check that admin routes reject requests without a session or CSRF token, music users cannot enter, clients outside the local network are refused even with forged forwarding headers, a disabled user loses API access, folder permissions apply to every endpoint, the server refuses non-local HTTP, and the relay rejects altered URLs and private-network redirects. Test the interface in a browser.
-4. **Neon Deck in the browser:** log in, browse folders, play, show cover art, load a playlist, open direct and relayed radio stations, and reload with the queue restored.
+4. **Web player in the browser:** log in, browse folders, play, show cover art, load a playlist, open direct and relayed radio stations, and reload with the queue restored.
 5. **Deck without the engine:** serve the deck from a static web server with `server/` removed, and connect it to Subsonic, Airsonic, or another compatible server, including one that announces an API version below 1.16. Repeat the previous browser checks.
 6. **Migration:** run `--dry-run` against the real server, review unmatched songs, then import.
 7. **Third-party apps:** test at least one that uses XML and one that uses JSON.

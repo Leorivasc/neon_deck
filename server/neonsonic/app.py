@@ -1,4 +1,4 @@
-"""HTTP application: Subsonic API, admin page, radio relay, and the Neon Deck files."""
+"""HTTP application: Subsonic API, admin page, radio relay, and the web player's files."""
 
 import asyncio
 import logging

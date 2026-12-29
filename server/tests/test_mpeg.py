@@ -2,9 +2,9 @@ import pytest
 from conftest import LOGIN
 from starlette.testclient import TestClient
 
-from neondeck_server.app import create_app
-from neondeck_server.mpeg import audio_start
-from neondeck_server.scanner import Scanner
+from neonsonic.app import create_app
+from neonsonic.mpeg import audio_start
+from neonsonic.scanner import Scanner
 
 FRAME = b"\xff\xfb\x90\x00" + bytes(413)  # MPEG 1 Layer III, 128 kbps, 44.1 kHz.
 AUDIO = FRAME * 40

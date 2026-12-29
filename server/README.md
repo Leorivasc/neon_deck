@@ -1,8 +1,8 @@
-# Neon Deck Server
+# Neonsonic Server
 
-An optional audio library server for Neon Deck. It indexes your music folders and answers with the Subsonic API. Neon Deck also works with Subsonic, Airsonic, and other compatible servers; in that case this folder is not needed.
+The optional audio library server of Neonsonic. It indexes your music folders and answers with the Subsonic API. The web player also works with Subsonic, Airsonic, and other compatible servers; in that case this folder is not needed.
 
-It serves Neon Deck and other Subsonic apps, and has a web admin page. The design is in [db_engine.md](../doc/db_engine.md).
+It serves the web player and other Subsonic apps, and has a web admin page. The design is in [db_engine.md](../doc/db_engine.md).
 
 ## Install
 
@@ -10,28 +10,28 @@ Python 3.11 or later is required.
 
 ### Linux Service
 
-On a distribution with systemd, such as openSUSE, Debian, Ubuntu, or Fedora, this installs the server and Neon Deck and starts them with the system. Run it from the repository root. It asks for the program folder (`/opt/neondeck` by default) and the port (4040 by default), and writes the configuration:
+On a distribution with systemd, such as openSUSE, Debian, Ubuntu, or Fedora, this installs the server and the web player and starts them with the system. Run it from the repository root. It asks for the program folder (`/opt/neonsonic` by default) and the port (4040 by default), and writes the configuration:
 
 ```bash
 sudo sh server/deploy/install-linux.sh
-sudo /usr/local/bin/neondeck-server admin set-password
+sudo /usr/local/bin/neonsonic admin set-password
 ```
 
-To upgrade, update the repository and run the installer again; it keeps the folder, the port, and the configuration. To answer in advance, or to change them later, use options:
+To upgrade, update the repository and run the installer again; it keeps the folder, the port, and the configuration. An installation with the earlier name, `neondeck`, is renamed, with its data, settings, and permissions; see [Earlier Name](#earlier-name). To answer in advance, or to change them later, use options:
 
 ```bash
-sudo sh server/deploy/install-linux.sh --dir /srv/neondeck --port 4041
+sudo sh server/deploy/install-linux.sh --dir /srv/neonsonic --port 4041
 ```
 
 | Item | Location |
 | --- | --- |
-| Configuration | `/etc/neondeck/config.toml`; restart after changing it |
-| Database, covers, and daily backups | `/var/lib/neondeck` |
-| Commands | `sudo /usr/local/bin/neondeck-server ...`, which adds `--config` and uses the service account |
-| Restart, status, and log | `sudo systemctl restart neondeck`, `systemctl status neondeck`, `sudo journalctl -u neondeck` |
+| Configuration | `/etc/neonsonic/config.toml`; restart after changing it |
+| Database, covers, and daily backups | `/var/lib/neonsonic` |
+| Commands | `sudo /usr/local/bin/neonsonic ...`, which adds `--config` and uses the service account |
+| Restart, status, and log | `sudo systemctl restart neonsonic`, `systemctl status neonsonic`, `sudo journalctl -u neonsonic` |
 | Remove the program and keep the data | `sudo sh server/deploy/install-linux.sh --uninstall` |
 
-- **The service runs as the user `neondeck`, which must be able to read the music.** Test a folder with `sudo runuser -u neondeck -- ls /path/to/music`. If it fails, grant access with a group or an ACL, for example `sudo setfacl -R -m u:neondeck:rX,d:u:neondeck:rX /path/to/music`, and make sure the parent folders can be entered.
+- **The service runs as the user `neonsonic`, which must be able to read the music.** Test a folder with `sudo runuser -u neonsonic -- ls /path/to/music`. If it fails, grant access with a group or an ACL, for example `sudo setfacl -R -m u:neonsonic:rX,d:u:neonsonic:rX /path/to/music`, and make sure the parent folders can be entered.
 - `/admin` is available at `http://127.0.0.1:4040/admin` on that computer. On a computer without a screen, use an SSH tunnel: `ssh -L 4040:127.0.0.1:4040 USER@SERVER`. For normal use, set up HTTPS as described below.
 - With SELinux enforcing, a web server may need permission to reach the service: `sudo setsebool -P httpd_can_network_connect 1`.
 - Subsonic also uses port 4040 by default. The installer detects a busy port; choose another one while both are running. The examples here use 4040.
@@ -54,16 +54,16 @@ server/.venv/bin/python -m pip install -e server
 
 To start the server in the background when you sign in to Windows, run `powershell -ExecutionPolicy Bypass -File server\deploy\install-windows.ps1` after that. Add `-Config FILE` if you use a configuration file, or `-Uninstall` to undo it.
 
-The manual installation creates the `neondeck-server` command in `server\.venv\Scripts\` or `server/.venv/bin/`. The examples below use only its name; write the full path if the environment is not active.
+The manual installation creates the `neonsonic` command in `server\.venv\Scripts\` or `server/.venv/bin/`. The examples below use only its name; write the full path if the environment is not active.
 
 ## First Run
 
 ```text
-neondeck-server admin set-password
-neondeck-server serve
+neonsonic admin set-password
+neonsonic serve
 ```
 
-Open `http://127.0.0.1:4040/admin`, sign in with the admin password, and add a music folder and a user. Then open `http://127.0.0.1:4040/` and sign in to Neon Deck with that user. The library is scanned every time the server starts, and songs appear as they are indexed. Press `↻` in `BROWSER` to refresh the list.
+Open `http://127.0.0.1:4040/admin`, sign in with the admin password, and add a music folder and a user. Then open `http://127.0.0.1:4040/` and sign in to the player with that user. The library is scanned every time the server starts, and songs appear as they are indexed. Press `↻` in `BROWSER` to refresh the list.
 
 User passwords must be recoverable because of how Subsonic tokens work, so they are stored unencrypted in the database. **Use passwords that are not used anywhere else.** The admin password is separate and only its hash is stored.
 
@@ -85,8 +85,8 @@ User passwords must be recoverable because of how Subsonic tokens work, so they 
 `import` copies playlists, favorites, and radio stations from Subsonic, Airsonic, or another compatible server. It only reads from that server, and does not copy music files, users, or ratings. Add the music folders here and scan them first.
 
 ```text
-neondeck-server import --url http://OTHER-SERVER:4040 --user NAME --dry-run
-neondeck-server import --url http://OTHER-SERVER:4040 --user NAME
+neonsonic import --url http://OTHER-SERVER:4040 --user NAME --dry-run
+neonsonic import --url http://OTHER-SERVER:4040 --user NAME
 ```
 
 It asks for the password of that user in the other server. `--dry-run` shows the result, including songs that were not found, without saving anything.
@@ -121,7 +121,7 @@ Global options go before the command: `--config FILE` and `--verbose`, which log
 
 Everything has a default. To change something, copy [config.example.toml](config.example.toml) to `config.toml` and add `--config server/config.toml` to every command.
 
-The database is stored in `%LOCALAPPDATA%\neondeck-server` on Windows and `~/.local/share/neondeck-server` on Linux, unless `data_dir` is set.
+The database is stored in `%LOCALAPPDATA%\neonsonic` on Windows and `~/.local/share/neonsonic` on Linux, unless `data_dir` is set.
 
 The server listens only on this computer. It refuses any other address unless `tls_cert` and `tls_key` point to a PEM certificate and its key.
 
@@ -166,7 +166,7 @@ Use the address of the server with a user name and password from the admin page.
 | Artist biographies, similar songs, and lyrics | Answered as empty |
 | Podcasts, bookmarks, shares, video, jukebox, chat, and user management | No; answered with an error |
 
-Play counts come from the apps that report them. Neon Deck does not report plays.
+Play counts come from the apps that report them. The web player does not report plays.
 
 ## Audio Conversion
 
@@ -186,8 +186,8 @@ Set `ffmpeg` or `transcode_bit_rate` in `config.toml` to change the defaults. Ap
 `backup` saves a dated copy of the database in `backups`, inside the data folder, or in the folder you choose. It works while the server is running. The Linux service does it every day and keeps the last 14.
 
 ```text
-neondeck-server backup
-neondeck-server restore FILE
+neonsonic backup
+neonsonic restore FILE
 ```
 
 Stop the server before `restore`. The current database is saved first, as `before-restore-…db`. Backups include users, playlists, stations, and settings, but not music or `config.toml`. They contain the user passwords, so store them safely; copy them to another disk to be protected if this one fails.
@@ -195,6 +195,16 @@ Stop the server before `restore`. The current database is saved first, as `befor
 ## Upgrades
 
 The database is upgraded when the new version first opens it. A copy named `library-schema…db` is saved next to it first. It contains the user passwords, so delete it when you no longer need it.
+
+## Earlier Name
+
+This server was first called Neon Deck Server, and used `neondeck` in its folders, command, service, and user.
+
+- **Linux service:** the installer renames everything, including the user, so its access to the music is kept. `/opt/neondeck` becomes `/opt/neonsonic`; a program folder you chose yourself stays. Update anything of your own that uses the old paths, such as a proxy or a certificate renewal script that points to `/etc/neondeck`.
+- **Manual installation:** run `python -m pip uninstall neondeck-server` and then `python -m pip install -e server`, with the environment's Python and the server stopped. The data folder `neondeck-server` is still used if it exists and there is no `neonsonic` folder.
+- **Windows task:** run `install-windows.ps1` again; it replaces the old task.
+
+Sign in to `/admin` again afterwards. The settings `deck_dir` and `serve_deck` keep their names.
 
 ## Library Rules
 

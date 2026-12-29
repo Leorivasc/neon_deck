@@ -7,9 +7,9 @@ import pytest
 from conftest import LOGIN
 from starlette.testclient import TestClient
 
-from neondeck_server import manage
-from neondeck_server.app import create_app
-from neondeck_server.upstream import is_public
+from neonsonic import manage
+from neonsonic.app import create_app
+from neonsonic.upstream import is_public
 
 AUDIO = bytes(range(256)) * 200
 STATUS = {"icestats": {"source": [

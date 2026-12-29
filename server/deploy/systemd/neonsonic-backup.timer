@@ -1,5 +1,5 @@
 [Unit]
-Description=Back up the Neon Deck library database every day
+Description=Back up the Neonsonic library database every day
 
 [Timer]
 OnCalendar=daily

@@ -1,5 +1,5 @@
 <#
-Starts Neon Deck Server in the background when you sign in to Windows.
+Starts Neonsonic Server in the background when you sign in to Windows.
 Install the Python environment first; see server\README.md.
 
   powershell -ExecutionPolicy Bypass -File server\deploy\install-windows.ps1
@@ -11,12 +11,20 @@ param(
     [switch]$Uninstall
 )
 $ErrorActionPreference = 'Stop'
-$name = 'Neon Deck Server'
+$name = 'Neonsonic Server'
+$earlierName = 'Neon Deck Server'
+
+function Remove-ServerTask([string]$TaskName) {
+    if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
+        Stop-ScheduledTask -TaskName $TaskName
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false
+    }
+}
 
 if ($Uninstall) {
     if ($PSCmdlet.ShouldProcess($name, 'Remove scheduled task')) {
-        Stop-ScheduledTask -TaskName $name
-        Unregister-ScheduledTask -TaskName $name -Confirm:$false
+        Remove-ServerTask $name
+        Remove-ServerTask $earlierName
         Write-Output 'Removed. The library and the program were kept.'
     }
     return
@@ -26,7 +34,7 @@ $python = Join-Path (Split-Path $PSScriptRoot) '.venv\Scripts\pythonw.exe'
 if (-not (Test-Path $python)) {
     throw "Not found: $python. Create the environment first; see server\README.md."
 }
-$arguments = '-m neondeck_server'
+$arguments = '-m neonsonic'
 if ($Config) {
     $arguments += ' --config "{0}"' -f (Resolve-Path $Config).ProviderPath
 }
@@ -38,7 +46,8 @@ $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoi
 $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
 $task = New-ScheduledTask -Action $action -Trigger $trigger -Settings $settings -Principal $principal
 if ($PSCmdlet.ShouldProcess($name, 'Create and start scheduled task')) {
+    Remove-ServerTask $earlierName
     Register-ScheduledTask -TaskName $name -InputObject $task -Force | Out-Null
     Start-ScheduledTask -TaskName $name
-    Write-Output 'Neon Deck Server is starting. Open http://127.0.0.1:4040/admin'
+    Write-Output 'Neonsonic Server is starting. Open http://127.0.0.1:4040/admin'
 }

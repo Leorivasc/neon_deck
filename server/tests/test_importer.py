@@ -7,8 +7,8 @@ from urllib.parse import parse_qsl
 import pytest
 from test_cli import run
 
-from neondeck_server import manage
-from neondeck_server.importer import Source, SourceError, migrate, report
+from neonsonic import manage
+from neonsonic.importer import Source, SourceError, migrate, report
 
 
 def song(path=None, **tags):
@@ -169,7 +169,7 @@ def test_problems(library, other, database):
 
 
 def test_same_title_in_other_album_needs_to_be_unambiguous(library, other):
-    from neondeck_server.importer import SongMatcher
+    from neonsonic.importer import SongMatcher
     with library.connect() as conn:
         matcher = SongMatcher(conn)
         base = {"artist": "The Ñandú", "title": "Dos"}
